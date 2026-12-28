@@ -179,7 +179,12 @@
 '			Clutch stuck: engine turns with the wheels
 			(L.L.antrieb_kupp_n) (S.L.engine_n)
 			(L.L.engine_M) (S.L.antrieb_getr_M_an)
-			abs (L.L.antrieb_kupp_M_haft) >
+			0 <
+			{if}
+'				The add-on's overrun drag is as strong as with the exhaust brake on
+				(L.L.engine_M) (C.L.man_overrun) * (S.L.antrieb_getr_M_an)
+			{endif}
+			(L.L.engine_M) abs (L.L.antrieb_kupp_M_haft) >
 			{if}
 				1 (S.L.antrieb_kupp_schleif)
 			{endif}

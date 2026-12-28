@@ -128,3 +128,8 @@ man_restart
 [const]
 man_crank_max
 4
+
+Share of the add-on's overrun drag (about 350 Nm) that reaches the wheels off the pedal:
+[const]
+man_overrun
+0.4
