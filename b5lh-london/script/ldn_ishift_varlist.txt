@@ -24,3 +24,4 @@ ldn_charge
 ldn_tem
 ldn_tlim
 ldn_soc
+ldn_thr_s

@@ -135,9 +135,6 @@ def make_sound(text, radius, volume):
             lines[i + 4] = f'{radius:g}'
             lines[vol] = f'{float(lines[vol]) * volume:g}'
             count['rear'] += 1
-        elif inside and re.fullmatch(r'bang[1-6dn]\.wav', wav):
-            i = lines.index('[3d]')
-            lines[i + 4] = f'{radius:g}'
         out.append('\n'.join(lines))
     if count['rear'] < 15 or count['front'] < 15:
         sys.exit(f'sound file not recognised: {count}')
@@ -193,6 +190,9 @@ def main(argv=None):
         write(out / rel, text)
     for f in (HERE / 'script').iterdir():
         write(out / 'script/patch' / f.name, read(f))
+    # openOMSI multiplayer sends a bus to other players unless this file is there;
+    # this folder holds copies of paid add-on files
+    (out / 'noshare.txt').write_text('Contains files of a paid add-on. Do not share.\n')
     print('Ready:', out)
 
 

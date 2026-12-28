@@ -294,12 +294,18 @@
 		(L.L.man_sync) (L.L.engine_on) && (L.L.Clutch) 0.1 > &&
 		{if}
 			(L.L.antrieb_n_kardanwelle) (L.L.antrieb_getr_gang) 2 max (F.L.man_ratio) * 750 max 2400 min
-			(L.L.engine_n) - (L.L.man_dt) -3500 * max (L.L.man_dt) 3500 * min (L.L.engine_n) + (S.L.engine_n)
+			(L.L.engine_n) - s0 (L.L.man_dt) -3500 * max (L.L.man_dt) 3500 * min (L.L.engine_n) + (S.L.engine_n)
+'			There: from now on the revs only follow the pedal and fall by themselves
+			l0 abs 40 <
+			{if}
+				0 (S.L.man_sync)
+			{endif}
 		{else}
 			0 (S.L.man_sync)
 			(M.L.engine_acceleration)
 		{endif}
 	{else}
+		0 (S.L.man_sync)
 		(L.L.antrieb_kupp_schleif) !
 		{if}
 '			Clutch stuck: engine turns with the wheels

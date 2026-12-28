@@ -67,6 +67,9 @@
 		{endif}
 	{endif}
 
+'	The gearbox decides on a smoothed pedal: a quick dab or lift does not cause a shift
+	(L.L.ldn_thr) (L.L.ldn_thr_s) - (L.L.ldn_dt) (C.L.ldn_pedal_t) / 1 min * (L.L.ldn_thr_s) + (S.L.ldn_thr_s)
+
 '	Kickdown
 	(L.L.ldn_hold) (L.L.ldn_dt) - 0 max (S.L.ldn_hold)
 	(L.L.Throttle) (C.L.ldn_kick_on) >= (L.L.ldn_thr) 0 > &&
@@ -247,29 +250,32 @@
 				(L.L.antrieb_getr_gang) 1 + (S.L.ldn_target)
 			{endif}
 		{else}
-'			Upshift. Not while slowing down, not just after a kickdown,
-'			not while the diesel is being brought up to speed
-			(L.L.ldn_nin) (L.L.ldn_thr) (F.L.ldn_n_up) >
+'			Upshift. Not while braking or losing speed quickly (hill), not just after
+'			a kickdown, not while the diesel is being brought up to speed.
+'			Easing the pedal at high revs lowers ldn_n_up below the revs: that shifts up
+			(L.L.ldn_nin) (L.L.ldn_thr_s) (F.L.ldn_n_up) >
 			(L.L.ldn_since) (C.L.ldn_t_min) > &&
 			(L.L.ldn_hold) 0 = &&
-			(L.L.antrieb_beschleunigung) -0.05 > &&
+			(L.L.Brake) 0.05 <= &&
+			(L.L.antrieb_beschleunigung) -0.5 > &&
 			(L.L.ldn_run) (L.L.ldn_lock) = &&
 			(L.L.ldn_nin) (C.L.ldn_kick_n_up) > ||
 			(L.L.antrieb_getr_gang) 12 < &&
 			{if}
-				(L.L.ldn_thr) (F.L.ldn_n_land) (S.L.ldn_need)
+				(L.L.ldn_thr_s) (F.L.ldn_n_land) (S.L.ldn_need)
 				(M.L.ldn_pick_high)
-				(L.L.ldn_thr) 0.7 > {if} 1 {else} 2 {endif} (L.L.antrieb_getr_gang) + (L.L.ldn_pick) min
+				1
+				(L.L.ldn_thr_s) 0.7 <= (L.L.ldn_thr_s) 0.5 < (L.L.ldn_nin) 1900 > && + + (L.L.antrieb_getr_gang) + (L.L.ldn_pick) min
 				(L.L.antrieb_getr_gang) 1 + max 12 min (S.L.ldn_target)
 			{endif}
 
 '			Downshift, skipping gears when the road speed allows it
-			(L.L.ldn_nin) (L.L.ldn_thr) (F.L.ldn_n_down) <
-			(L.L.ldn_since) 0.6 > &&
+			(L.L.ldn_nin) (L.L.ldn_thr_s) (F.L.ldn_n_down) <
+			(L.L.ldn_since) (C.L.ldn_t_min_dn) > &&
 			(L.L.antrieb_getr_gang) (C.L.ldn_start_gear) > &&
 			(L.L.ldn_v) 1 >= &&
 			{if}
-				(L.L.ldn_thr) (F.L.ldn_n_land_dn) (S.L.ldn_need)
+				(L.L.ldn_thr_s) (F.L.ldn_n_land_dn) (S.L.ldn_need)
 				(M.L.ldn_pick_high)
 				(L.L.ldn_pick) (C.L.ldn_start_gear) max (L.L.antrieb_getr_gang) 1 - min (S.L.ldn_target)
 			{endif}
@@ -310,7 +316,7 @@
 		0 (S.L.ldn_k)
 		(L.L.ldn_ptime) (C.L.ldn_t_sync) >
 		(L.L.ldn_lock) ! (L.L.engine_n) (L.L.ldn_nin) - abs 60 < || &&
-		(L.L.ldn_ptime) 1.2 > ||
+		(L.L.ldn_ptime) 2 > ||
 		{if}
 			3 (S.L.ldn_phase)
 			0 (S.L.ldn_ptime)
@@ -322,6 +328,14 @@
 		1 (L.L.ldn_ptime) (C.L.ldn_t_off) / - 0 max (S.L.ldn_k)
 		0 =
 		{if}
+'			Braking hard: the bus is slower by now, so choose the lower gear again
+			(L.L.ldn_pick) (L.L.ldn_gear_old) < (L.L.ldn_kick) ! &&
+			{if}
+				(L.L.ldn_pick) s0
+				(L.L.ldn_thr_s) (F.L.ldn_n_land_dn) (S.L.ldn_need)
+				(M.L.ldn_pick_high)
+				(L.L.ldn_pick) (C.L.ldn_start_gear) max l0 min (S.L.ldn_pick)
+			{endif}
 			(L.L.ldn_pick) (S.L.antrieb_getr_gang)
 			(L.L.ldn_nout) (L.L.antrieb_getr_gang) (F.L.antrieb_getr_ratio) * (S.L.ldn_nin)
 			2 (S.L.ldn_phase)
@@ -409,8 +423,10 @@
 	(L.L.ldn_lock) (L.L.ldn_phase) 2 = && ||
 	{if}
 '		Electronic synchronising towards the input shaft
+'		In a shift it takes its time, as the real one does; joining in may be quicker
+		(L.L.ldn_phase) 2 = {if} (C.L.ldn_sync_fall) s0 (C.L.ldn_sync_rise) s1 {else} 2200 s0 2600 s1 {endif}
 		(L.L.ldn_nin) 2500 min (L.L.engine_n) -
-		(L.L.ldn_dt) -2200 * max (L.L.ldn_dt) 2600 * min
+		(L.L.ldn_dt) l0 * /-/ max (L.L.ldn_dt) l1 * min
 		(L.L.engine_n) + (S.L.engine_n)
 		(L.L.ldn_nin) - abs 40 < (L.L.ldn_phase) 0 = &&
 		{if}

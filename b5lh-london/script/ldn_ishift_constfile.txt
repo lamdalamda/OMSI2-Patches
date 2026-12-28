@@ -13,15 +13,15 @@ ldn_gear_min
 Pedal position that counts as kickdown, release point, and how long it must be held (s):
 [const]
 ldn_kick_on
-0.95
+0.90
 
 [const]
 ldn_kick_off
-0.85
+0.80
 
 [const]
 ldn_kick_delay
-0.25
+0.35
 
 Kickdown never drops into a gear that would spin the engine above this:
 [const]
@@ -36,25 +36,43 @@ ldn_kick_n_up
 After lifting off a kickdown the gear is held this long (s):
 [const]
 ldn_kick_hold
-1.5
+0.5
 
 Shift times (s): torque off, minimum neutral/synchronising, torque on (ASSUMED):
 [const]
 ldn_t_off
-0.18
+0.35
 
 [const]
 ldn_t_sync
-0.30
+0.70
 
 [const]
 ldn_t_on
-0.35
+0.55
 
-Shortest time between two upshifts (s):
+How fast the diesel changes speed in a shift, rpm per second (ASSUMED):
+[const]
+ldn_sync_fall
+900
+
+[const]
+ldn_sync_rise
+1500
+
+Shortest time after a shift before the next upshift / ordinary downshift (s) (ASSUMED):
 [const]
 ldn_t_min
-1.4
+2.5
+
+[const]
+ldn_t_min_dn
+1.2
+
+Smoothing of the pedal as the gearbox sees it (s) (ASSUMED):
+[const]
+ldn_pedal_t
+0.6
 
 Highest tractive force (N) and combined diesel + motor power (W) (ASSUMED):
 [const]
@@ -139,19 +157,19 @@ Upshift speed (rpm) by pedal (ASSUMED):
 ldn_n_up
 [pnt]
 0
-2200
+1700
 [pnt]
 0.02
-1420
+1550
 [pnt]
 0.3
-1480
+1600
 [pnt]
 0.6
-1620
+1700
 [pnt]
 0.85
-1850
+1900
 [pnt]
 1
 2100
@@ -161,10 +179,10 @@ Lowest engine speed allowed right after an upshift. Decides whether a gear is sk
 ldn_n_land
 [pnt]
 0
-880
+900
 [pnt]
 0.3
-900
+930
 [pnt]
 0.6
 1150
@@ -175,27 +193,22 @@ ldn_n_land
 1
 1500
 
-Downshift speed (rpm) by pedal (ASSUMED):
+Ordinary downshift speed (rpm) by pedal: only when the engine would labour.
+More pull than that is what the kickdown is for (ASSUMED):
 [newcurve]
 ldn_n_down
 [pnt]
 0
-950
+850
 [pnt]
 0.02
-840
-[pnt]
-0.3
-860
+820
 [pnt]
 0.6
-1000
-[pnt]
-0.85
-1200
+860
 [pnt]
 1
-1300
+920
 
 Engine speed aimed for after a downshift (ASSUMED):
 [newcurve]
@@ -205,16 +218,13 @@ ldn_n_land_dn
 1250
 [pnt]
 0.02
-1080
+1050
 [pnt]
 0.6
-1250
-[pnt]
-0.85
-1500
+1150
 [pnt]
 1
-1600
+1300
 
 Motor torque available by state of charge (ASSUMED):
 [newcurve]
