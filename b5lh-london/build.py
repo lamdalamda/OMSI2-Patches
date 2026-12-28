@@ -2,28 +2,31 @@
 
     python build.py "C:/Program Files (x86)/Steam/steamapps/common/OMSI 2"
 
-Creates Vehicles/claude_b5lh with two buses. The add-on's own
+Creates Vehicles/claude_b5lh with three buses. The add-on's own
 folders are only read. --check verifies the add-on and writes nothing.
 """
 from pathlib import Path
-import argparse, os, re, shutil, sys
+import argparse, os, re, shutil, struct, sys
 
 HERE = Path(__file__).resolve().parent
 SRC, BASE, OUT = 'MS_G3Pack_LDN', 'MS_G3Pack', 'claude_b5lh'
-BUS = 'G3-B5LH_DD.bus'
 SCREEN = 'Script/Volvo/DashScreen/screen_e6.osc'
-MODEL = 'Model/model_LH_G3.cfg'
 MARK = '.omsi2-patches'
 ENC = 'latin-1'          # byte for byte, whatever the add-on's own encoding is
 REAR = '-4.75'           # y position of the add-on's rear engine recordings
 
+# The add-on's buses these start from
+B5LH = dict(bus='G3-B5LH_DD.bus', title='Gen 3 Stealth (B5LH)', model='Model/model_LH_G3.cfg',
+            sound='sound_D5K_LH.cfg', gearbox='Volvo_iShift_12R')
+B5TL = dict(bus='G2-B5TL_DD.bus', title='Gen 3 (B5TL)', model='Model/model_TL_G2.cfg',
+            sound='sound_D5K.cfg', gearbox='ZF-Eco')
+
+# parts: names of the .osc / _varlist.txt / _constfile.txt in script/. The first replaces the
+# add-on's gearbox. soc: variable with the battery charge, for the dash screen.
 VARIANTS = {
-    'ishift': dict(file='claude_b5lh_opti.bus', name='claude_b5lh_opti',
-                   osc='ldn_ishift.osc', var='ldn_ishift_varlist.txt', const='ldn_ishift_constfile.txt',
-                   sound='sound_claude_b5lh_opti.cfg', soc='ldn_soc', screen='screen_opti.osc'),
-    'manual': dict(file='claude_b5lh_MT.bus', name='claude_b5lh_MT',
-                   osc='man6.osc', var='man6_varlist.txt', const='man6_constfile.txt',
-                   sound='sound_claude_b5lh_MT.cfg', soc='man_soc', screen='screen_MT.osc'),
+    'claude_b5lh_opti': dict(base=B5LH, parts=['ldn_ishift', 'gear_display', 'kneel'], soc='ldn_soc'),
+    'claude_b5lh_MT': dict(base=B5LH, parts=['man6', 'man_lever', 'gear_display', 'kneel'], soc='man_soc'),
+    'claude_b5tl_MT': dict(base=B5TL, parts=['man6d', 'man_lever', 'gear_display', 'kneel'], soc=None),
 }
 
 
@@ -45,31 +48,93 @@ def once(text, old, new, what):
 def add_to_list(text, section, entry):
     m = re.search(rf'^\[{section}\]\n(\d+)\n', text, re.M)
     if not m:
-        sys.exit(f'[{section}] not found in {BUS}')
+        sys.exit(f'[{section}] not found in the .bus file')
     n = int(m[1])
     lines = text[m.end():].split('\n')
     lines.insert(n, entry)
     return text[:m.start()] + f'[{section}]\n{n + 1}\n' + '\n'.join(lines)
 
 
-def make_bus(text, v):
-    text = once(text, '[friendlyname]\n[MS] Masterbus (London)\nGen 3 Stealth (B5LH)\n',
-                f"[friendlyname]\n[MS] Masterbus (London)\n{v['name']}\n", 'friendlyname')
-    text = once(text, 'sound\\sound_D5K_LH.cfg', 'sound\\' + v['sound'], 'sound entry')
-    text = once(text, '..\\MS_G3Pack\\script\\Gearbox\\Volvo_iShift_12R.osc', 'script\\patch\\' + v['osc'], 'gearbox entry')
-    text = once(text, '..\\MS_G3Pack\\script\\Volvo\\DashScreen\\screen_e6.osc', 'script\\patch\\' + v['screen'], 'screen entry')
-    text = add_to_list(text, 'varnamelist', 'script\\patch\\' + v['var'])
-    text = add_to_list(text, 'varnamelist', 'script\\patch\\battery_varlist.txt')
-    text = add_to_list(text, 'stringvarnamelist', 'script\\patch\\battery_stringvarlist.txt')
-    text = add_to_list(text, 'script', 'script\\patch\\kneel.osc')
-    return add_to_list(text, 'constfile', 'script\\patch\\' + v['const'])
+def make_bus(text, name, v):
+    base = v['base']
+    text = once(text, f"[friendlyname]\n[MS] Masterbus (London)\n{base['title']}\n",
+                f"[friendlyname]\n[MS] Masterbus (London)\n{name}\n", 'friendlyname')
+    text = once(text, 'sound\\' + base['sound'], f'sound\\sound_{name}.cfg', 'sound entry')
+    text = once(text, f"..\\MS_G3Pack\\script\\Gearbox\\{base['gearbox']}.osc", f"script\\patch\\{v['parts'][0]}.osc", 'gearbox entry')
+    for part in v['parts']:
+        if part != v['parts'][0]:
+            text = add_to_list(text, 'script', f'script\\patch\\{part}.osc')
+        for kind, section in (('varlist', 'varnamelist'), ('constfile', 'constfile')):
+            if (HERE / f'script/{part}_{kind}.txt').is_file():
+                text = add_to_list(text, section, f'script\\patch\\{part}_{kind}.txt')
+    if v['soc']:
+        text = once(text, '..\\MS_G3Pack\\script\\Volvo\\DashScreen\\screen_e6.osc', f'script\\patch\\screen_{name}.osc', 'screen entry')
+        text = add_to_list(text, 'varnamelist', 'script\\patch\\battery_varlist.txt')
+        text = add_to_list(text, 'stringvarnamelist', 'script\\patch\\battery_stringvarlist.txt')
+    return text
 
 
 def make_model(text):
-    """The kneel switches fire the one-click events from kneel.osc."""
+    """One-click kneel switches, and the gear figure between the dials."""
     for way in ('down', 'up'):
         text = once(text, f'[mouseevent]\ncp_kneel_{way}\n', f'[mouseevent]\ncp_kneel_{way}_toggle\n', f'kneel {way} switch')
-    return text
+    meshes = '######  Gear figure\n\n'
+    for part in GEAR_PARTS:
+        lit = part.startswith('seg_')
+        meshes += f'[mesh]\npatch\\{part}.o3d\n\n[viewpoint]\n2\n\n[animparent]\nDashboardParent\n\n'
+        if lit:
+            meshes += (f'[visible]\n{part}\n1\n\n[matl]\n{GEAR_PARTS[part][0]}\n0\n\n'
+                       '[matl_lightmap]\nwhite.png\nelec_busbar_main\n\n')
+    head = '###################################\n#\n#   DASHBOARD SCREEN\n'
+    return once(text, head, meshes + head, 'dashboard screen')
+
+
+# The gear figure: outlines in millimetres, x to the right, y up from the top edge of
+# the dash screen. Each lit part is a mesh of its own, shown by the variable of its name.
+def gear_outlines(w=8.6, h=14.6, t=2.0, low=-2.2, gap=.25, lean=.12):
+    a, m, b = h, h / 2, 0
+    bar = lambda y: [(t / 2 + gap, y), (t + gap, y + t / 2), (w - t - gap, y + t / 2),
+                     (w - t / 2 - gap, y), (w - t - gap, y - t / 2), (t + gap, y - t / 2)]
+    post = lambda x, y0, y1: [(x, y0 + gap), (x + t / 2, y0 + t / 2 + gap), (x + t / 2, y1 - t / 2 - gap),
+                              (x, y1 - gap), (x - t / 2, y1 - t / 2 - gap), (x - t / 2, y0 + t / 2 + gap)][::-1]
+    a, b = a - t / 2, b + t / 2
+    segs = dict(a=[bar(a)], b=[post(w - t / 2, m, a)], c=[post(w - t / 2, b, m)], d=[bar(b)],
+                e=[post(t / 2, b, m)], f=[post(t / 2, m, a)], g=[bar(m)])
+    place = lambda shapes, dx: [[(x - w / 2 + dx + lean * (y - h / 2), y + low) for x, y in s] for s in shapes]
+    out = {'seg_' + k: place(v, 0) for k, v in segs.items()}
+    out['seg_ten'] = place(segs['b'] + segs['c'], -10.4)
+    out['gear_off'] = [s for k in segs for s in out['seg_' + k]]
+    x0, x1, y0, y1 = -13.5, 7, low - 1.2, low + h + .8
+    out['gear_panel'] = [[(x0, y1), (x1, y1), (x1, y0), (x0, y0)]]
+    return out
+
+
+GEAR_PARTS = {'gear_panel': ('gear_panel.bmp', 2.6), 'gear_off': ('gear_off.bmp', 2.8),
+              **{'seg_' + k: ('gear_on.bmp', 3.0) for k in ('a', 'b', 'c', 'd', 'e', 'f', 'g', 'ten')}}
+GEAR_COLOURS = {'gear_panel.bmp': (6, 6, 6), 'gear_off.bmp': (44, 6, 6), 'gear_on.bmp': (255, 30, 20)}
+
+
+def gear_files():
+    """The meshes and their one-colour textures. The dash face leans back by about 32 degrees."""
+    ny, nz = -.85081, .52547
+    files = {}
+    for part, shapes in gear_outlines().items():
+        tex, lift = GEAR_PARTS[part]
+        vs, fs = b'', []
+        for s in shapes:
+            k = len(vs) // 32
+            for x, y in s:
+                p = (.6659 + x / 1000, 4.7391 + (y * nz + lift * ny) / 1000, 1.5844 + (lift * nz - y * ny) / 1000)
+                vs += struct.pack('<8f', p[0], p[2], p[1], 0, nz, ny, .5, .5)
+            fs += [(k, k + i, k + i + 1, 0) for i in range(1, len(s) - 1)]       # clockwise, as in the add-on
+        d = b'\x84\x19\x01' + struct.pack('<BH', 0x17, len(vs) // 32) + vs + struct.pack('<BH', 0x49, len(fs))
+        d += b''.join(struct.pack('<4H', *f) for f in fs)
+        d += struct.pack('<BH11fB', 0x26, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 20, len(tex)) + tex.encode()
+        d += struct.pack('<B16f', 0x79, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+        files[f'Model/patch/{part}.o3d'] = d
+    for tex, (r, g, b) in GEAR_COLOURS.items():
+        files['Texture/' + tex] = struct.pack('<2sIHHIIiiHHIIiiII', b'BM', 54 + 192, 0, 0, 54, 40, 8, 8, 1, 24, 0, 192, 2835, 2835, 0, 0) + bytes((b, g, r)) * 64
+    return files
 
 
 def make_screen(text, soc):
@@ -113,7 +178,15 @@ def blocks(text):
     return parts[0], parts[1:]
 
 
-def make_sound(text, radius, volume):
+def gear_clunks(text):
+    """The B5LH's sounds for a gear going in and coming out. The B5TL has none."""
+    found = [b.split('####')[0].rstrip() for b in blocks(text)[1] if re.search(r'(?m)^ev_Gearshift_Bang[ND]\s*$', b)]
+    if len(found) != 2:
+        sys.exit(f'gear sounds: expected 2, found {len(found)}')
+    return '\n\n'.join(found) + '\n'
+
+
+def make_sound(text, radius, volume, clunks=''):
     head, items = blocks(text)
     out, count = [head], dict(rear=0, front=0)
     for b in items:
@@ -128,7 +201,7 @@ def make_sound(text, radius, volume):
             # Front recordings: quieter, duller. The rear set replaces them.
             lines[vol] = '0'
             count['front'] += 1
-        elif inside and re.fullmatch(r'b5lh_(\d+|idle|start|start_hyb|shutdown)\.wav', wav):
+        elif inside and re.fullmatch(r'b5(lh|tl)_(\d+|idle|start|start_hyb|shutdown)\.wav', wav):
             i = lines.index('[3d]')
             if lines[i + 2].strip() != REAR:
                 sys.exit(f'{wav}: unexpected position {lines[i + 2]}')
@@ -136,9 +209,9 @@ def make_sound(text, radius, volume):
             lines[vol] = f'{float(lines[vol]) * volume:g}'
             count['rear'] += 1
         out.append('\n'.join(lines))
-    if count['rear'] < 15 or count['front'] < 15:
+    if count['rear'] < 15 or (count['front'] < 15 and not clunks):
         sys.exit(f'sound file not recognised: {count}')
-    return ''.join(out), count
+    return ''.join(out).rstrip('\n') + '\n\n' + clunks, count
 
 
 def main(argv=None):
@@ -151,19 +224,24 @@ def main(argv=None):
     a = p.parse_args(argv)
     veh = a.omsi / 'Vehicles'
     src, out = veh / SRC, veh / OUT
-    need = [src / BUS, src / 'Sound/sound_D5K_LH.cfg', veh / BASE / 'Script/Gearbox/Volvo_iShift_12R_constfile.txt',
-            veh / BASE / 'Script/Volvo/engine_hybrid.osc', veh / BASE / SCREEN, src / MODEL, veh / BASE / 'Sound/Volvo/Volvo B5LH/B5LH_1200.wav']
+    need = [veh / BASE / SCREEN, veh / BASE / 'Script/Volvo/engine_hybrid.osc', veh / BASE / 'Script/Volvo/engine.osc',
+            veh / BASE / 'Sound/Volvo/Volvo B5LH/B5LH_1200.wav', veh / BASE / 'Sound/Volvo/Volvo B5TL/B5TL_1200.wav']
+    for b in (B5LH, B5TL):
+        need += [src / b['bus'], src / b['model'], src / 'Sound' / b['sound'], veh / BASE / f"Script/Gearbox/{b['gearbox']}.osc"]
     for f in need:
         if not f.is_file() or not any(f.read_bytes()[:4096]):
             sys.exit(f'missing or not finished downloading: {f}')
-    bus, snd, screen = read(src / BUS), read(src / 'Sound/sound_D5K_LH.cfg'), read(veh / BASE / SCREEN)
-    made = {MODEL: make_model(read(src / MODEL))}
-    for k, v in VARIANTS.items():
-        s, n = make_sound(snd, a.radius, a.volume)
-        made[v['file']] = make_bus(bus, v)
-        made['Sound/' + v['sound']] = s
-        made['script/patch/' + v['screen']] = make_screen(screen, v['soc'])
-        print(f"{k}: rear engine sounds moved {n['rear']}, front ones muted {n['front']}")
+    screen = read(veh / BASE / SCREEN)
+    clunks = gear_clunks(read(src / 'Sound' / B5LH['sound']))
+    made = {b['model']: make_model(read(src / b['model'])) for b in (B5LH, B5TL)}
+    for name, v in VARIANTS.items():
+        b = v['base']
+        s, n = make_sound(read(src / 'Sound' / b['sound']), a.radius, a.volume, clunks if b is B5TL else '')
+        made[name + '.bus'] = make_bus(read(src / b['bus']), name, v)
+        made[f'Sound/sound_{name}.cfg'] = s
+        if v['soc']:
+            made[f'script/patch/screen_{name}.osc'] = make_screen(screen, v['soc'])
+        print(f"{name}: rear engine sounds moved {n['rear']}, front ones muted {n['front']}")
     if a.check:
         return print('Add-on recognised. Nothing written.')
     if out.exists():
@@ -186,8 +264,13 @@ def main(argv=None):
         shutil.copytree(src, tmp, dirs_exist_ok=True,
                         ignore=lambda d, names: [n for n in names if Path(d) == src and n.lower().endswith('.bus')])
         os.replace(tmp, out)
+    for old in ('screen_opti.osc', 'screen_MT.osc'):     # names used up to v1.0
+        (out / 'script/patch' / old).unlink(missing_ok=True)
     for rel, text in made.items():
         write(out / rel, text)
+    for rel, data in gear_files().items():
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        (out / rel).write_bytes(data)
     for f in (HERE / 'script').iterdir():
         write(out / 'script/patch' / f.name, read(f))
     # openOMSI multiplayer sends a bus to other players unless this file is there;

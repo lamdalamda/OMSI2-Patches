@@ -1,8 +1,10 @@
 '	One click lowers or raises the bus all the way.
 '	The add-on's own cp_kneel_down has to be held until the bus is down,
 '	and lets it rise again when released early. The door rule is the same.
+'	cp_kneeling_toggle does both with one key, under the name OMSI 2's own
+'	MAN buses use.
 
-{trigger:cp_kneel_down_toggle}
+{macro:kneel_go_down}
 	(C.L.bremse_kneeling_allow_with_door_open) (L.L.doorTarget_01) ! ||
 	{if}
 		1 (S.L.bremse_kneeling)
@@ -12,12 +14,7 @@
 	(M.L.SwitchSound)
 {end}
 
-{trigger:cp_kneel_down_toggle_off}
-	0 (S.L.kneelingSwitchState) s1
-	(M.L.SwitchSound)
-{end}
-
-{trigger:cp_kneel_up_toggle}
+{macro:kneel_go_up}
 	(C.L.bremse_kneeling_allow_with_door_open) (L.L.doorTarget_01) ! ||
 	{if}
 		0 (S.L.bremse_kneeling) (S.L.bremse_level_activetimer)
@@ -26,7 +23,33 @@
 	(M.L.SwitchSound)
 {end}
 
-{trigger:cp_kneel_up_toggle_off}
+{macro:kneel_switch_back}
 	0 (S.L.kneelingSwitchState) s1
 	(M.L.SwitchSound)
+{end}
+
+{trigger:cp_kneel_down_toggle}
+	(M.L.kneel_go_down)
+{end}
+{trigger:cp_kneel_down_toggle_off}
+	(M.L.kneel_switch_back)
+{end}
+
+{trigger:cp_kneel_up_toggle}
+	(M.L.kneel_go_up)
+{end}
+{trigger:cp_kneel_up_toggle_off}
+	(M.L.kneel_switch_back)
+{end}
+
+{trigger:cp_kneeling_toggle}
+	(L.L.bremse_kneeling)
+	{if}
+		(M.L.kneel_go_up)
+	{else}
+		(M.L.kneel_go_down)
+	{endif}
+{end}
+{trigger:cp_kneeling_toggle_off}
+	(M.L.kneel_switch_back)
 {end}

@@ -27,6 +27,7 @@
 	(M.L.ldn_sequence)
 	(M.L.ldn_diesel)
 	(M.L.ldn_wheel)
+	(M.L.gear_display)
 {end}
 
 '	----------------------------------------------------------------------

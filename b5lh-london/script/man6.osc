@@ -20,109 +20,6 @@
 {end}
 
 '	----------------------------------------------------------------------
-'	Gear lever
-'	----------------------------------------------------------------------
-{trigger:kw_s_N}
-	0 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_1}
-	1 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_2}
-	2 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_3}
-	3 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_4}
-	4 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_5}
-	5 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_6}
-	6 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_R}
-	-1 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_plus}
-	(L.L.antrieb_getr_gang) 1 + 6 min (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_minus}
-	(L.L.antrieb_getr_gang) 1 - -1 max (S.L.man_want) (M.L.man_shift)
-{end}
-
-{trigger:kw_s_1_fest}
-	1 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_2_fest}
-	2 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_3_fest}
-	3 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_4_fest}
-	4 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_5_fest}
-	5 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_6_fest}
-	6 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_R_fest}
-	-1 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_1_fest_off}
-	0 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_2_fest_off}
-	0 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_3_fest_off}
-	0 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_4_fest_off}
-	0 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_5_fest_off}
-	0 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_6_fest_off}
-	0 (S.L.man_want) (M.L.man_shift)
-{end}
-{trigger:kw_s_R_fest_off}
-	0 (S.L.man_want) (M.L.man_shift)
-{end}
-
-{macro:man_shift}
-	(L.L.man_want) (L.L.antrieb_getr_gang) = !
-	{if}
-		(L.L.man_want) 0 =
-		{if}
-			0 (S.L.antrieb_getr_gang)
-			1 (S.L.antrieb_kupp_schleif)
-			(T.L.ev_Gearshift_BangN)
-		{else}
-'			Refused: clutch not pressed, engine would overspeed, or rolling the other way
-			(L.L.Clutch) (C.L.man_clutch_needed) <
-			(L.L.antrieb_n_kardanwelle) (L.L.man_want) (F.L.man_ratio) * (C.L.man_n_refuse) > ||
-			(L.L.man_want) 0 < (L.L.Velocity) 3 > && ||
-			(L.L.man_want) 0 > (L.L.Velocity) -3 < && ||
-			{if}
-				(L.L.man_refused) 1 + (S.L.man_refused)
-				(T.L.ev_Gearshift_BangN)
-			{else}
-				(L.L.man_want) (S.L.antrieb_getr_gang)
-				1 (S.L.antrieb_kupp_schleif)
-				(T.L.ev_Gearshift_BangD)
-			{endif}
-		{endif}
-	{endif}
-{end}
-
-'	----------------------------------------------------------------------
 '	Frame
 '	----------------------------------------------------------------------
 {macro:antrieb_frame}
@@ -131,6 +28,7 @@
 	(M.L.man_diesel)
 	(M.L.man_clutch_model)
 	(M.L.man_motor)
+	(M.L.gear_display)
 {end}
 
 {macro:man_inputs}

@@ -1,0 +1,20 @@
+'	Red seven-segment gear figure between rev counter and speedometer.
+'	1..12, n = neutral, r = reverse. Dark without power.
+{macro:gear_display}
+	0 s0 (S.L.seg_ten)
+	(L.L.elec_busbar_main) 0 >
+	{if}
+		(L.L.antrieb_getr_gang) s1
+		l1 10 >= (S.L.seg_ten)
+		l1 10 >= {if} l1 10 - s1 {endif}
+		l1 0 < {if} 10 s1 {else} l1 0 = (L.L.seg_ten) ! && {if} 11 s1 {endif} {endif}
+		l1 (F.L.seg_mask) s0
+	{endif}
+	l0 2 % (S.L.seg_a)
+	l0 2 / trunc 2 % (S.L.seg_b)
+	l0 4 / trunc 2 % (S.L.seg_c)
+	l0 8 / trunc 2 % (S.L.seg_d)
+	l0 16 / trunc 2 % (S.L.seg_e)
+	l0 32 / trunc 2 % (S.L.seg_f)
+	l0 64 / trunc 2 % (S.L.seg_g)
+{end}

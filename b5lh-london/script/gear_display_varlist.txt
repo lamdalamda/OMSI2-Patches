@@ -1,0 +1,8 @@
+seg_a
+seg_b
+seg_c
+seg_d
+seg_e
+seg_f
+seg_g
+seg_ten

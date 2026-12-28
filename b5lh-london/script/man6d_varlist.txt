@@ -1,0 +1,11 @@
+man_dt
+man_v
+man_want
+man_refused
+man_kupp
+man_thr
+man_blocked
+man_dried
+man_crank
+man_crank_t
+man_stalled
