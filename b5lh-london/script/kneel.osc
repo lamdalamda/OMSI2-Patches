@@ -1,0 +1,32 @@
+'	One click lowers or raises the bus all the way.
+'	The add-on's own cp_kneel_down has to be held until the bus is down,
+'	and lets it rise again when released early. The door rule is the same.
+
+{trigger:cp_kneel_down_toggle}
+	(C.L.bremse_kneeling_allow_with_door_open) (L.L.doorTarget_01) ! ||
+	{if}
+		1 (S.L.bremse_kneeling)
+		0 (S.L.bremse_level_activetimer)
+	{endif}
+	1 (S.L.kneelingSwitchState) s1
+	(M.L.SwitchSound)
+{end}
+
+{trigger:cp_kneel_down_toggle_off}
+	0 (S.L.kneelingSwitchState) s1
+	(M.L.SwitchSound)
+{end}
+
+{trigger:cp_kneel_up_toggle}
+	(C.L.bremse_kneeling_allow_with_door_open) (L.L.doorTarget_01) ! ||
+	{if}
+		0 (S.L.bremse_kneeling) (S.L.bremse_level_activetimer)
+	{endif}
+	-1 (S.L.kneelingSwitchState) s1
+	(M.L.SwitchSound)
+{end}
+
+{trigger:cp_kneel_up_toggle_off}
+	0 (S.L.kneelingSwitchState) s1
+	(M.L.SwitchSound)
+{end}

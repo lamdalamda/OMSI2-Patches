@@ -12,6 +12,7 @@ HERE = Path(__file__).resolve().parent
 SRC, BASE, OUT = 'MS_G3Pack_LDN', 'MS_G3Pack', 'claude_b5lh'
 BUS = 'G3-B5LH_DD.bus'
 SCREEN = 'Script/Volvo/DashScreen/screen_e6.osc'
+MODEL = 'Model/model_LH_G3.cfg'
 MARK = '.omsi2-patches'
 ENC = 'latin-1'          # byte for byte, whatever the add-on's own encoding is
 REAR = '-4.75'           # y position of the add-on's rear engine recordings
@@ -60,7 +61,15 @@ def make_bus(text, v):
     text = add_to_list(text, 'varnamelist', 'script\\patch\\' + v['var'])
     text = add_to_list(text, 'varnamelist', 'script\\patch\\battery_varlist.txt')
     text = add_to_list(text, 'stringvarnamelist', 'script\\patch\\battery_stringvarlist.txt')
+    text = add_to_list(text, 'script', 'script\\patch\\kneel.osc')
     return add_to_list(text, 'constfile', 'script\\patch\\' + v['const'])
+
+
+def make_model(text):
+    """The kneel switches fire the one-click events from kneel.osc."""
+    for way in ('down', 'up'):
+        text = once(text, f'[mouseevent]\ncp_kneel_{way}\n', f'[mouseevent]\ncp_kneel_{way}_toggle\n', f'kneel {way} switch')
+    return text
 
 
 def make_screen(text, soc):
@@ -146,12 +155,12 @@ def main(argv=None):
     veh = a.omsi / 'Vehicles'
     src, out = veh / SRC, veh / OUT
     need = [src / BUS, src / 'Sound/sound_D5K_LH.cfg', veh / BASE / 'Script/Gearbox/Volvo_iShift_12R_constfile.txt',
-            veh / BASE / 'Script/Volvo/engine_hybrid.osc', veh / BASE / SCREEN, veh / BASE / 'Sound/Volvo/Volvo B5LH/B5LH_1200.wav']
+            veh / BASE / 'Script/Volvo/engine_hybrid.osc', veh / BASE / SCREEN, src / MODEL, veh / BASE / 'Sound/Volvo/Volvo B5LH/B5LH_1200.wav']
     for f in need:
         if not f.is_file() or not any(f.read_bytes()[:4096]):
             sys.exit(f'missing or not finished downloading: {f}')
     bus, snd, screen = read(src / BUS), read(src / 'Sound/sound_D5K_LH.cfg'), read(veh / BASE / SCREEN)
-    made = {}
+    made = {MODEL: make_model(read(src / MODEL))}
     for k, v in VARIANTS.items():
         s, n = make_sound(snd, a.radius, a.volume)
         made[v['file']] = make_bus(bus, v)
