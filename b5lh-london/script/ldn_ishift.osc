@@ -185,7 +185,7 @@
 	(L.L.StartMode) 2 >= &&
 	(L.L.elec_busbar_main) 0 > &&
 	{if}
-		(L.L.antrieb_getr_gangwahl) 1 > (L.L.ldn_thr) 0 > && (L.L.ldn_v) (L.L.Throttle) (F.L.ldn_v_diesel) > &&
+		(L.L.antrieb_getr_gangwahl) 1 > (L.L.ldn_thr) 0 > && (L.L.ldn_v) (L.L.Throttle) (F.L.ldn_v_diesel) (L.L.ldn_soc) (F.L.ldn_v_charge) * > &&
 		(L.L.ldn_soc) (C.L.ldn_soc_on) < ||
 		(L.L.bremse_p_tank01) (L.L.bremse_p_tank02) min 650000 < ||
 		{if}
@@ -200,8 +200,9 @@
 	(L.L.ldn_run)
 	{if}
 		(L.L.antrieb_getr_gangwahl) 1 = !
-		(L.L.ldn_v) 1 < &&
+		(L.L.ldn_v) (C.L.ldn_v_stop) < &&
 		(L.L.ldn_thr) 0 = &&
+		(L.L.ldn_phase) 0 = &&
 		(L.L.engine_min_time) 0 = &&
 		(L.L.ldn_soc) (C.L.ldn_soc_off) > &&
 		(L.L.bremse_p_tank01) (L.L.bremse_p_tank02) min 700000 > &&

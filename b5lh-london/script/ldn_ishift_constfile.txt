@@ -152,6 +152,28 @@ ldn_v_diesel
 1
 -1
 
+With charge in the battery the bus stays electric longer: factor on the speeds above, by charge (ASSUMED).
+The add-on itself waits for 30 km/h below 70 % pedal:
+[newcurve]
+ldn_v_charge
+[pnt]
+0
+1
+[pnt]
+0.15
+1
+[pnt]
+0.3
+1.7
+[pnt]
+1
+1.7
+
+Off the pedal below this speed (km/h) the diesel stops, if charge and air pressure allow (ASSUMED):
+[const]
+ldn_v_stop
+12
+
 Upshift speed (rpm) by pedal (ASSUMED):
 [newcurve]
 ldn_n_up
