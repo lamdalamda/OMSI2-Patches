@@ -129,7 +129,12 @@ man_restart
 man_crank_max
 4
 
-Share of the add-on's overrun drag (about 350 Nm) that reaches the wheels off the pedal:
+Share of the add-on's overrun drag (up to 350 Nm) that reaches the wheels: off the pedals,
+and with the brake pedal about a third down (0.75 is near Volvo's exhaust brake figure):
 [const]
-man_overrun
-0.4
+man_drag_coast
+0.1
+
+[const]
+man_drag_brake
+0.75

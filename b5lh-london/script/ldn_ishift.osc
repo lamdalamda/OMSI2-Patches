@@ -468,6 +468,12 @@
 		(L.L.ldn_lock)
 		{if}
 			(L.L.engine_M) (S.L.antrieb_getr_M_an)
+			0 <
+			{if}
+'			Off the pedal the bus rolls on almost freely; the diesel only brakes with the brake pedal
+				(L.L.Brake) 0.05 - 0.3 / 0 max 1 min (C.L.ldn_drag_brake) (C.L.ldn_drag_coast) - * (C.L.ldn_drag_coast) +
+				(L.L.engine_M) * (S.L.antrieb_getr_M_an)
+			{endif}
 		{endif}
 
 		(L.L.ldn_tin) 0 >

@@ -209,7 +209,13 @@
 '			Clutch stuck: engine turns with the wheels
 			(L.L.antrieb_kupp_n) (S.L.engine_n)
 			(L.L.engine_M) (S.L.antrieb_getr_M_an)
-			abs (L.L.antrieb_kupp_M_haft) >
+			0 <
+			{if}
+'			Off the pedal the bus rolls on almost freely; the diesel only brakes with the brake pedal
+				(L.L.Brake) 0.05 - 0.3 / 0 max 1 min (C.L.man_drag_brake) (C.L.man_drag_coast) - * (C.L.man_drag_coast) +
+				(L.L.engine_M) * (S.L.antrieb_getr_M_an)
+			{endif}
+			(L.L.engine_M) abs (L.L.antrieb_kupp_M_haft) >
 			{if}
 				1 (S.L.antrieb_kupp_schleif)
 			{endif}
