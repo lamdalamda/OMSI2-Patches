@@ -1,0 +1,2 @@
+v_BattText
+v_BattText_Last

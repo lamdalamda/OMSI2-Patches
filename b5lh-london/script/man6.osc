@@ -1,0 +1,401 @@
+'	######################################################################
+'	Fictional 6-speed manual driveline for the Volvo B5LH body
+'
+'	First and reverse are always electric. From second gear up the diesel
+'	drives through the clutch pedal; the motor then only recharges.
+'	The diesel starts by itself when the clutch is pressed while rolling in
+'	first, in second and above, and when the battery or the air is low.
+'	No animated lever or pedal.
+'
+'	Keys (OMSI defaults): 1..6 gears, R reverse, N neutral, Tab clutch.
+'	kw_s_plus / kw_s_minus step through the gears. The _fest triggers are
+'	for real H-pattern shifters.
+'	######################################################################
+
+{macro:antrieb_init}
+	0 (S.L.antrieb_getr_gang) (S.L.antrieb_kupp) (S.L.man_want) (S.L.man_refused)
+	0 (S.L.man_gen) (S.L.man_dried) (S.L.man_run) (S.L.man_sync)
+	1 (S.L.antrieb_getr_gangwahl) (S.L.antrieb_getr_gangvorwahl) (S.L.antrieb_kupp_schleif)
+	0.55 (S.L.man_soc)
+{end}
+
+'	----------------------------------------------------------------------
+'	Gear lever
+'	----------------------------------------------------------------------
+{trigger:kw_s_N}
+	0 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_1}
+	1 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_2}
+	2 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_3}
+	3 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_4}
+	4 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_5}
+	5 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_6}
+	6 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_R}
+	-1 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_plus}
+	(L.L.antrieb_getr_gang) 1 + 6 min (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_minus}
+	(L.L.antrieb_getr_gang) 1 - -1 max (S.L.man_want) (M.L.man_shift)
+{end}
+
+{trigger:kw_s_1_fest}
+	1 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_2_fest}
+	2 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_3_fest}
+	3 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_4_fest}
+	4 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_5_fest}
+	5 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_6_fest}
+	6 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_R_fest}
+	-1 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_1_fest_off}
+	0 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_2_fest_off}
+	0 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_3_fest_off}
+	0 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_4_fest_off}
+	0 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_5_fest_off}
+	0 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_6_fest_off}
+	0 (S.L.man_want) (M.L.man_shift)
+{end}
+{trigger:kw_s_R_fest_off}
+	0 (S.L.man_want) (M.L.man_shift)
+{end}
+
+{macro:man_shift}
+	(L.L.man_want) (L.L.antrieb_getr_gang) = !
+	{if}
+		(L.L.man_want) 0 =
+		{if}
+			0 (S.L.antrieb_getr_gang)
+			1 (S.L.antrieb_kupp_schleif)
+			(T.L.ev_Gearshift_BangN)
+		{else}
+'			Refused: clutch not pressed, engine would overspeed, or rolling the other way
+			(L.L.Clutch) (C.L.man_clutch_needed) <
+			(L.L.antrieb_n_kardanwelle) (L.L.man_want) (F.L.man_ratio) * (C.L.man_n_refuse) > ||
+			(L.L.man_want) 0 < (L.L.Velocity) 3 > && ||
+			(L.L.man_want) 0 > (L.L.Velocity) -3 < && ||
+			{if}
+				(L.L.man_refused) 1 + (S.L.man_refused)
+				(T.L.ev_Gearshift_BangN)
+			{else}
+				(L.L.man_want) (S.L.antrieb_getr_gang)
+				1 (S.L.antrieb_kupp_schleif)
+				(T.L.ev_Gearshift_BangD)
+			{endif}
+		{endif}
+	{endif}
+{end}
+
+'	----------------------------------------------------------------------
+'	Frame
+'	----------------------------------------------------------------------
+{macro:antrieb_frame}
+	(M.L.man_inputs)
+	(M.L.man_startstop)
+	(M.L.man_diesel)
+	(M.L.man_clutch_model)
+	(M.L.man_motor)
+{end}
+
+{macro:man_inputs}
+	(L.S.Timegap) 0.1 min 0.0005 max (S.L.man_dt)
+	(L.L.Velocity) abs (S.L.man_v)
+	(L.L.Wheel_RotationSpeed_1_L) (L.L.Wheel_RotationSpeed_1_R) + 2 / (C.L.antrieb_i_achse) * (S.L.antrieb_n_kardanwelle)
+	(L.L.engine_min_time) (L.L.man_dt) - 0 max (S.L.engine_min_time)
+
+	(L.L.Velocity) (L.L.antrieb_last_geschwindigkeit) - 3.6 / (L.L.man_dt) / (S.L.antrieb_beschleunigung)
+	(L.L.Velocity) (S.L.antrieb_last_geschwindigkeit)
+
+'	Tell the rest of the bus R, N or D, whatever its own buttons did
+	(L.L.antrieb_getr_gang) 0 > (S.L.antrieb_getr_ForwardGearEngaged)
+	{if}
+		4 (S.L.antrieb_getr_gangvorwahl)
+	{else}
+		(L.L.antrieb_getr_gang) 0 = (S.L.antrieb_getr_gangvorwahl)
+	{endif}
+	(L.L.antrieb_getr_gang) 0 < (S.L.antrieb_getr_ReverseGearEngaged)
+
+'	The key only works when this says neutral: neutral, or clutch pressed
+	(L.L.Clutch) (C.L.man_clutch_needed) > (L.L.ISAM_EngineEnabled) ! &&
+	{if}
+		1 (S.L.antrieb_getr_gangwahl)
+	{else}
+		(L.L.antrieb_getr_gangvorwahl) (S.L.antrieb_getr_gangwahl)
+	{endif}
+
+	(L.L.antrieb_getr_gang) (F.L.man_ratio) (S.L.antrieb_getr_ratio_act)
+	(L.L.antrieb_n_kardanwelle) (L.L.antrieb_getr_ratio_act) * (S.L.antrieb_kupp_n)
+	(L.L.Clutch) (F.L.man_clutch) (S.L.man_kupp)
+
+'	The diesel is only ever connected from second gear up
+	(L.L.antrieb_getr_gang) 2 >=
+	{if}
+		(L.L.man_kupp) (S.L.antrieb_kupp)
+	{else}
+		0 (S.L.antrieb_kupp)
+	{endif}
+
+	(L.L.bremse_halte_sw) 0.5 > (L.L.StartMode) 2 < || (L.L.elec_busbar_main) 0 = || (S.L.man_blocked)
+	{if}
+		0 (S.L.man_thr)
+	{else}
+		(L.L.Throttle) 0.05 - 0.95 / 0 max 1 min (S.L.man_thr)
+		(L.L.engine_ASR_eingriff) (L.L.cp_ASR_off) ! &&
+		{if}
+			(L.L.man_thr) 0.3 * (S.L.man_thr)
+		{endif}
+	{endif}
+{end}
+
+'	----------------------------------------------------------------------
+'	Diesel start and stop
+'	----------------------------------------------------------------------
+{macro:man_startstop}
+'	Charging request, held until the battery has recovered
+	(L.L.man_soc) (C.L.man_soc_on) < {if} 1 (S.L.man_gen) {endif}
+	(L.L.man_soc) (C.L.man_soc_off) > {if} 0 (S.L.man_gen) {endif}
+
+'	Started with the key: let it run a moment before stop-start takes over
+	(L.L.engine_on) (L.L.man_run) ! &&
+	{if}
+		(L.L.engine_min_time) (C.L.man_key_min) max (S.L.engine_min_time)
+	{endif}
+
+	(L.L.engine_on) !
+	(L.L.ISAM_EngineEnabled) &&
+	(L.L.StartMode) 2 >= &&
+	(L.L.elec_busbar_main) 0 > &&
+	{if}
+		0 (S.L.man_sync)
+'		Rolling in first with the clutch down: second gear is about to come
+		(L.L.antrieb_getr_gang) 1 = (L.L.man_v) (C.L.man_roll) > && (L.L.Clutch) 0.5 > &&
+		(L.L.antrieb_getr_gang) 2 >= ||
+		(L.L.man_gen) ||
+		(L.L.bremse_p_tank01) (L.L.bremse_p_tank02) min 650000 < ||
+'		Never against a closed clutch at walking pace, it would only stall again
+		(L.L.antrieb_kupp) 0.1 < (L.L.antrieb_kupp_n) 700 > || &&
+		{if}
+			1 (S.L.engine_on) (S.L.engine_injection_on) (S.L.antrieb_kupp_schleif)
+			600 (S.L.engine_n)
+			(C.L.man_run_min) (S.L.engine_min_time)
+			(T.L.ev_enginestart_nostm)
+'			Rolling: the motor spins the diesel up to the speed the next gear needs
+			(L.L.man_v) (C.L.man_roll) > (L.L.antrieb_getr_gang) 0 > && (S.L.man_sync)
+			{if}
+				1 (S.L.engine_RPM_up)
+			{endif}
+		{endif}
+	{endif}
+
+'	Off again in first and reverse, or standing in neutral, once nothing needs it
+	(L.L.engine_on) (L.L.ISAM_EngineEnabled) &&
+	(L.L.antrieb_getr_gang) abs 1 = (L.L.antrieb_getr_gang) 0 = (L.L.man_v) 1 < && (L.L.man_thr) 0 = && || &&
+	(L.L.engine_min_time) 0 = &&
+	(L.L.man_gen) ! &&
+	(L.L.bremse_p_tank01) (L.L.bremse_p_tank02) min 700000 > &&
+	(L.L.man_v) (C.L.man_roll) > (L.L.Clutch) 0.5 > && ! &&
+	{if}
+		0 (S.L.engine_on) (S.L.engine_injection_on)
+		(T.L.ev_engineshutdown)
+	{endif}
+	(L.L.engine_on) (S.L.man_run)
+{end}
+
+'	----------------------------------------------------------------------
+'	Diesel load
+'	----------------------------------------------------------------------
+{macro:man_diesel}
+	0 (S.L.engine_internal_throttle) (S.L.man_charge) (S.L.antrieb_getr_M_an)
+	(L.L.antrieb_getr_gang) 0 max (F.L.man_torque) (S.L.engine_M_restriction)
+
+	(L.L.engine_on)
+	{if}
+'		The pedal works the diesel in neutral, from second gear up, and with the clutch down
+		(L.L.antrieb_getr_gang) 0 = (L.L.antrieb_getr_gang) 2 >= || (L.L.Clutch) 0.5 > ||
+		{if}
+			(L.L.man_thr) 2500 (L.L.engine_n) - 60 / 0 max 1 min * (S.L.engine_internal_throttle)
+		{endif}
+
+'		Coupled: the pedal asks for torque, so a light pedal still pulls. The add-on's
+'		engine blends full load with overrun drag; add the part that cancels the drag
+		(L.L.engine_internal_throttle) 0 > (L.L.antrieb_kupp) 0.3 > && (L.L.engine_n) 700 > &&
+		{if}
+			(L.L.man_thr) 0.7 < (L.L.man_soc) 0.6 < &&
+			{if}
+				1 (L.L.man_soc) 0.6 / - 150 * (L.L.antrieb_kupp_schleif) ! * (S.L.man_charge)
+			{endif}
+			(L.L.engine_n) (F.L.engine_M_minThrottle) 0 min (L.L.man_thr) 0.1 / 1 min * s0
+			(L.L.engine_n) (F.L.engine_M_maxThrottle) s1
+			(L.L.man_thr) l1 * (L.L.man_charge) + l0 - l1 l0 - / 0 max 1 min
+			2500 (L.L.engine_n) - 60 / 0 max 1 min *
+			(S.L.engine_internal_throttle)
+		{endif}
+
+'		Battery low and the diesel not connected: run as a generator
+		(L.L.man_gen) (L.L.antrieb_getr_gang) 2 < && (L.L.Clutch) 0.5 <= && (L.L.engine_RPM_up) 1 = &&
+		{if}
+			(C.L.man_gen_n) (L.L.engine_n) - 250 / 0.35 + 0 max 1 min (S.L.engine_internal_throttle)
+			(C.L.man_gen_W) 9.549 * (C.L.man_gen_n) / (L.L.engine_n) 850 - 200 / 0 max 1 min * (S.L.antrieb_getr_M_an)
+		{endif}
+	{endif}
+
+	(M.L.engine_moment)
+{end}
+
+'	----------------------------------------------------------------------
+'	Clutch between diesel and gearbox
+'	----------------------------------------------------------------------
+{macro:man_clutch_model}
+	(L.L.antrieb_kupp_n) (L.L.engine_n) - (S.L.antrieb_kupp_n_delta)
+	(L.L.antrieb_kupp) (C.L.man_M_haft) * (S.L.antrieb_kupp_M_haft)
+	(L.L.antrieb_kupp) (C.L.man_M_gleit) * (S.L.antrieb_kupp_M_gleit)
+	0 (S.L.man_dried)
+
+	(L.L.antrieb_kupp) 0 =
+	{if}
+'		Not connected. antrieb_getr_M_an is the generator load, if any
+		1 (S.L.antrieb_kupp_schleif)
+		(L.L.man_sync) (L.L.engine_on) && (L.L.Clutch) 0.1 > &&
+		{if}
+			(L.L.antrieb_n_kardanwelle) (L.L.antrieb_getr_gang) 2 max (F.L.man_ratio) * 750 max 2400 min
+			(L.L.engine_n) - (L.L.man_dt) -3500 * max (L.L.man_dt) 3500 * min (L.L.engine_n) + (S.L.engine_n)
+		{else}
+			0 (S.L.man_sync)
+			(M.L.engine_acceleration)
+		{endif}
+	{else}
+		(L.L.antrieb_kupp_schleif) !
+		{if}
+'			Clutch stuck: engine turns with the wheels
+			(L.L.antrieb_kupp_n) (S.L.engine_n)
+			(L.L.engine_M) (S.L.antrieb_getr_M_an)
+			abs (L.L.antrieb_kupp_M_haft) >
+			{if}
+				1 (S.L.antrieb_kupp_schleif)
+			{endif}
+		{else}
+'			Clutch slipping: its torque drags engine and wheels together
+			(L.L.antrieb_kupp_n_delta) 0 >
+			{if}
+				(L.L.antrieb_kupp_M_gleit) /-/ (S.L.antrieb_getr_M_an)
+			{else}
+				(L.L.antrieb_kupp_M_gleit) (S.L.antrieb_getr_M_an)
+			{endif}
+			(M.L.engine_acceleration)
+			(L.L.antrieb_kupp_n) (L.L.engine_n) - (L.L.antrieb_kupp_n_delta) * 0 <=
+			(L.L.engine_M) abs (L.L.antrieb_kupp_M_haft) <= &&
+			{if}
+				0 (S.L.antrieb_kupp_schleif)
+				(L.L.antrieb_kupp_n) (S.L.engine_n)
+			{endif}
+		{endif}
+		(L.L.antrieb_getr_M_an) (S.L.man_dried)
+
+'		Stall
+		(L.L.engine_on) (L.L.engine_n) (C.L.man_stall_n) < && (L.L.antrieb_kupp) 0.1 > &&
+		{if}
+			0 (S.L.engine_on) (S.L.engine_injection_on)
+			(T.L.ev_engineshutdown)
+		{endif}
+	{endif}
+	(L.L.engine_n) 0 max (S.L.engine_n)
+{end}
+
+'	----------------------------------------------------------------------
+'	Electric motor, regeneration, battery and wheel torque
+'	----------------------------------------------------------------------
+{macro:man_motor}
+	0 (S.L.man_tem)
+	(L.L.antrieb_kupp_n) abs 1 max s2
+	(C.L.man_em_P) 9.549 * l2 / (C.L.man_em_M) min (L.L.man_v) (F.L.leistungsabfall_90) * (S.L.man_tlim)
+
+	(L.L.antrieb_getr_gang) 0 = !
+	{if}
+		(L.L.Brake) 0.05 > (L.L.man_v) 3 > && (L.L.antrieb_getr_gang) 0 > && (L.L.bremse_ABS_eingriff) ! && (L.L.man_soc) 0.97 < &&
+		{if}
+			(L.L.Brake) 0.05 - 0.3 / 1 min (L.L.man_v) 3 - 7 / 1 min * (C.L.man_regen_M) *
+			(L.L.antrieb_getr_ratio_act) (C.L.antrieb_i_achse) * / (L.L.man_tlim) min /-/ (S.L.man_tem)
+		{endif}
+
+'		First and reverse: all drive comes from here. The clutch pedal cuts it for the shift
+		(L.L.antrieb_getr_gang) abs 1 = (L.L.man_thr) 0 > && (L.L.Brake) 0.05 <= && (L.L.bremse_feststell) 0.5 < &&
+		{if}
+			(L.L.man_thr) (F.L.man_pedal) (C.L.man_F_max) * 0.47 *
+			(L.L.antrieb_getr_ratio_act) abs (C.L.antrieb_i_achse) * 0.95 * /
+			(L.L.man_tlim) (L.L.man_soc) (F.L.man_soc_drive) * min
+			2500 l2 - 60 / 0 max 1 min *
+			(S.L.man_tem)
+		{endif}
+		(L.L.man_tem) (L.L.man_kupp) * (S.L.man_tem)
+		(L.L.antrieb_kupp_schleif) (L.L.antrieb_getr_gang) 2 < || ! (L.L.man_charge) * (S.L.man_charge)
+	{endif}
+
+	(L.L.man_tem) (L.L.antrieb_getr_ratio_act) * (C.L.antrieb_i_achse) * (S.L.emotor_power)
+	(L.L.man_dried) (L.L.man_charge) - (L.L.antrieb_getr_ratio_act) * (C.L.antrieb_i_achse) * (L.L.emotor_power) + 0.96 * (S.L.M_Wheel)
+
+	(L.L.man_tem) 0 <
+	{if}
+		1 (S.L.antrieb_retarder)
+		(L.L.antrieb_retarder_time_elapsed) (L.L.man_dt) + (S.L.antrieb_retarder_time_elapsed)
+		(L.L.emotor_power) (S.L.antrieb_retardermoment)
+	{else}
+		0 (S.L.antrieb_retarder) (S.L.antrieb_retardermoment) (S.L.antrieb_retarder_time_elapsed)
+	{endif}
+
+'	Battery. {if} leaves its condition on the stack, so collect the power in l1
+	(L.L.man_tem) l2 * 9.549 / s0 s1
+	l0 0 > {if} l0 0.9 / s1 {else} l0 0.9 * s1 {endif}
+	l1 (L.L.man_charge) l2 * 9.549 / 0.9 * - s1
+	(L.L.engine_on) !
+	{if}
+		l1 (C.L.man_aux_W) + s1
+	{else}
+		(L.L.antrieb_kupp) 0 =
+		{if}
+			(L.L.man_gen)
+			{if}
+				l1 (L.L.antrieb_getr_M_an) (L.L.engine_n) * 9.549 / 0.9 * - s1
+			{else}
+				(L.L.man_soc) 0.6 < {if} l1 12000 - s1 {endif}
+			{endif}
+		{endif}
+	{endif}
+	(L.L.StartMode) 2 < {if} 0 s1 {endif}
+	(L.L.man_soc) l1 (L.L.man_dt) * (C.L.man_batt_J) / - 0 max 1 min (S.L.man_soc)
+{end}

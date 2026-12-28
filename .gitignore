@@ -1,0 +1,14 @@
+# 游戏内容和生成的车辆不进仓库
+*.o3d
+*.wav
+*.dds
+*.tga
+*.bmp
+*.png
+*.jpg
+*.bus
+*.cfg
+*.hof
+__pycache__/
+
+dist/

@@ -1,0 +1,37 @@
+# Builds the Windows installer. Pushing a tag such as v1.0 also publishes it as a release.
+name: installer
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install pyinstaller==6.22.3
+      # What the patches themselves import
+      - run: Get-ChildItem -Path */requirements.txt | ForEach-Object { pip install -r $_.FullName }
+      - run: python installer/make_exe.py
+      - name: The packed program starts and finds its patches
+        run: |
+          $p = Start-Process dist/OMSI2-Patches-Setup.exe -ArgumentList '--list','--log','list.json' -Wait -PassThru
+          Get-Content list.json
+          $n = (Get-Content list.json -Raw -Encoding utf8 | ConvertFrom-Json).patches.Count
+          if ($p.ExitCode -ne 0 -or $n -ne (Get-ChildItem */patch.json).Count) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OMSI2-Patches-Setup
+          path: dist/OMSI2-Patches-Setup.exe
+      - if: startsWith(github.ref, 'refs/tags/')
+        run: gh release create $env:GITHUB_REF_NAME dist/OMSI2-Patches-Setup.exe --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,511 @@
+'	######################################################################
+'	London I-Shift hybrid driveline for the Volvo B5LH
+'
+'	Parallel hybrid: diesel - clutch - electric motor - 12 speed gearbox.
+'	The motor sits on the gearbox input shaft, so a gearshift interrupts
+'	diesel AND motor torque.
+'
+'	Replaces Volvo_iShift_12R.osc. Uses the add-on's engine macros
+'	(engine_moment, engine_acceleration), ratios and axle constant.
+'
+'	Selector as in the add-on: 0 = R, 1 = N, above 1 = D
+'	Shift phases (ldn_phase): 0 in gear, 1 torque off, 2 neutral and
+'	synchronising, 3 torque back on
+'	######################################################################
+
+{macro:antrieb_init}
+	0 (S.L.antrieb_getr_gang) (S.L.antrieb_kupp) (S.L.ldn_phase) (S.L.ldn_run) (S.L.ldn_lock) (S.L.ldn_kick) (S.L.generator)
+	1 (S.L.antrieb_getr_gangwahl) (S.L.antrieb_getr_gangvorwahl) (S.L.engine_M_restriction)
+	0.55 (S.L.ldn_soc)
+{end}
+
+{macro:antrieb_frame}
+	(M.L.ldn_inputs)
+	(M.L.ldn_selector)
+	(M.L.ldn_startstop)
+	(M.L.ldn_schedule)
+	(M.L.ldn_sequence)
+	(M.L.ldn_diesel)
+	(M.L.ldn_wheel)
+{end}
+
+'	----------------------------------------------------------------------
+'	Speeds, pedal, interlocks, kickdown switch
+'	----------------------------------------------------------------------
+{macro:ldn_inputs}
+	(L.S.Timegap) 0.1 min 0.0005 max (S.L.ldn_dt)
+
+	(L.L.Wheel_RotationSpeed_1_L) (L.L.Wheel_RotationSpeed_1_R) + 2 / (C.L.antrieb_i_achse) * (S.L.antrieb_n_kardanwelle) abs (S.L.ldn_nout)
+	(L.L.Velocity) abs (S.L.ldn_v)
+
+	(L.L.Velocity) (L.L.antrieb_last_geschwindigkeit) - 3.6 / (L.L.ldn_dt) / (L.L.antrieb_beschleunigung) - (L.L.ldn_dt) 0.25 / 1 min * (L.L.antrieb_beschleunigung) + (S.L.antrieb_beschleunigung)
+	(L.L.Velocity) (S.L.antrieb_last_geschwindigkeit)
+
+'	Parking brake, door/halt brake or no power: no drive
+	(L.L.bremse_feststell) 0.5 >
+	(L.L.bremse_halte_sw) 0.5 > ||
+	(L.L.elec_busbar_main) 0 = ||
+	(L.L.StartMode) 2 < ||
+	(S.L.ldn_block)
+
+	(L.L.ldn_block) (L.L.Brake) 0.05 > ||
+	{if}
+		0 (S.L.ldn_thr)
+	{else}
+		(L.L.Throttle) 0.05 - 0.95 / 0 max 1 min (S.L.ldn_thr)
+
+'		Traction control. The add-on also sets this flag while ASR is switched off, as a lamp
+		(L.L.engine_ASR_eingriff) (L.L.cp_ASR_off) ! &&
+		{if}
+			(L.L.ldn_thr) 0.3 * (S.L.ldn_thr)
+		{endif}
+
+'		Not the speed limiter: crawl mode with empty AdBlue tank or raised ferry lift
+		(L.L.engine_EC_DEFRestrictionStage) 2 > (L.L.bremse_ferrylift_mode) 0 > ||
+		{if}
+			(L.L.ldn_thr) (L.L.ldn_v) (F.L.speedgov_DEFLimit) * (S.L.ldn_thr)
+		{endif}
+	{endif}
+
+'	Kickdown
+	(L.L.ldn_hold) (L.L.ldn_dt) - 0 max (S.L.ldn_hold)
+	(L.L.Throttle) (C.L.ldn_kick_on) >= (L.L.ldn_thr) 0 > &&
+	{if}
+		(L.L.ldn_kick_t) (L.L.ldn_dt) + 1 min (S.L.ldn_kick_t)
+	{else}
+		0 (S.L.ldn_kick_t)
+	{endif}
+
+	(L.L.ldn_kick_t) (C.L.ldn_kick_delay) >
+	{if}
+		1 (S.L.ldn_kick)
+	{else}
+		(L.L.ldn_kick) (L.L.Throttle) (C.L.ldn_kick_off) < (L.L.ldn_thr) 0 = || &&
+		{if}
+			0 (S.L.ldn_kick)
+			(C.L.ldn_kick_hold) (S.L.ldn_hold)
+		{endif}
+	{endif}
+
+	(L.L.ldn_since) (L.L.ldn_dt) + 20 min (S.L.ldn_since)
+	(L.L.engine_min_time) (L.L.ldn_dt) - 0 max (S.L.engine_min_time)
+	(L.L.ldn_nout) (L.L.antrieb_getr_gang) (F.L.antrieb_getr_ratio) abs * (S.L.ldn_nin)
+{end}
+
+'	----------------------------------------------------------------------
+'	Highest forward gear that keeps the input shaft at or above ldn_need
+'	----------------------------------------------------------------------
+{macro:ldn_pick_high}
+	(C.L.ldn_gear_min) (S.L.ldn_pick)
+	(L.L.ldn_nout) 7  (F.L.antrieb_getr_ratio) * (L.L.ldn_need) >= {if} 7  (S.L.ldn_pick) {endif}
+	(L.L.ldn_nout) 8  (F.L.antrieb_getr_ratio) * (L.L.ldn_need) >= {if} 8  (S.L.ldn_pick) {endif}
+	(L.L.ldn_nout) 9  (F.L.antrieb_getr_ratio) * (L.L.ldn_need) >= {if} 9  (S.L.ldn_pick) {endif}
+	(L.L.ldn_nout) 10 (F.L.antrieb_getr_ratio) * (L.L.ldn_need) >= {if} 10 (S.L.ldn_pick) {endif}
+	(L.L.ldn_nout) 11 (F.L.antrieb_getr_ratio) * (L.L.ldn_need) >= {if} 11 (S.L.ldn_pick) {endif}
+	(L.L.ldn_nout) 12 (F.L.antrieb_getr_ratio) * (L.L.ldn_need) >= {if} 12 (S.L.ldn_pick) {endif}
+{end}
+
+'	Lowest forward gear that keeps the input shaft at or below ldn_need
+{macro:ldn_pick_low}
+	12 (S.L.ldn_pick)
+	(L.L.ldn_nout) 11 (F.L.antrieb_getr_ratio) * (L.L.ldn_need) <= {if} 11 (S.L.ldn_pick) {endif}
+	(L.L.ldn_nout) 10 (F.L.antrieb_getr_ratio) * (L.L.ldn_need) <= {if} 10 (S.L.ldn_pick) {endif}
+	(L.L.ldn_nout) 9  (F.L.antrieb_getr_ratio) * (L.L.ldn_need) <= {if} 9  (S.L.ldn_pick) {endif}
+	(L.L.ldn_nout) 8  (F.L.antrieb_getr_ratio) * (L.L.ldn_need) <= {if} 8  (S.L.ldn_pick) {endif}
+	(L.L.ldn_nout) 7  (F.L.antrieb_getr_ratio) * (L.L.ldn_need) <= {if} 7  (S.L.ldn_pick) {endif}
+	(L.L.ldn_nout) 6  (F.L.antrieb_getr_ratio) * (L.L.ldn_need) <= {if} 6  (S.L.ldn_pick) {endif}
+	(L.L.ldn_pick) (C.L.ldn_gear_min) max (S.L.ldn_pick)
+{end}
+
+'	----------------------------------------------------------------------
+'	R / N / D buttons
+'	----------------------------------------------------------------------
+{macro:ldn_selector}
+'	No reverse while rolling
+	(L.L.antrieb_getr_gangvorwahl) 0 = (L.L.antrieb_getr_gangwahl) 0 = ! && (L.L.ldn_v) 5 >= &&
+	{if}
+		1 (S.L.antrieb_getr_gangvorwahl)
+	{endif}
+
+	(L.L.antrieb_getr_gangvorwahl) (L.L.antrieb_getr_gangwahl) = ! (L.L.StartMode) 2 >= &&
+	{if}
+		(L.L.ldn_sel_t) (L.L.ldn_dt) + (S.L.ldn_sel_t)
+		(L.L.antrieb_getr_gangvorwahl) 1 = {if} (C.L.antrieb_neutralwahlzeit) {else} (C.L.antrieb_gangwahlzeit) {endif} s0
+		(L.L.ldn_sel_t) l0 >
+		{if}
+			(L.L.antrieb_getr_gangvorwahl) (S.L.antrieb_getr_gangwahl)
+			0 (S.L.ldn_sel_t) (S.L.ldn_phase) (S.L.ldn_lock) (S.L.ldn_since)
+
+			(L.L.antrieb_getr_gangwahl) 1 >
+			{if}
+				(C.L.ldn_start_gear) (S.L.antrieb_getr_gang)
+				1150 (S.L.ldn_need)
+				(M.L.ldn_pick_high)
+				(L.L.ldn_pick) (C.L.ldn_start_gear) max (S.L.antrieb_getr_gang)
+				(T.L.ev_Gearshift_BangD)
+			{endif}
+			(L.L.antrieb_getr_gangwahl) 1 =
+			{if}
+				0 (S.L.antrieb_getr_gang)
+				(T.L.ev_Gearshift_BangN)
+			{endif}
+			(L.L.antrieb_getr_gangwahl) 0 =
+			{if}
+				-1 (S.L.antrieb_getr_gang)
+				(T.L.ev_Gearshift_BangD)
+			{endif}
+			(L.L.ldn_nout) (L.L.antrieb_getr_gang) (F.L.antrieb_getr_ratio) abs * (S.L.ldn_nin)
+		{endif}
+	{else}
+		0 (S.L.ldn_sel_t)
+	{endif}
+{end}
+
+'	----------------------------------------------------------------------
+'	Diesel start and stop
+'	----------------------------------------------------------------------
+{macro:ldn_startstop}
+'	The key started the diesel, or something else stopped it: follow
+	(L.L.engine_on) (L.L.ldn_run) ! && (L.L.ISAM_EngineEnabled) && (L.L.StartMode) 2 >= &&
+	{if}
+		1 (S.L.ldn_run)
+		(L.L.engine_min_time) 3 max (S.L.engine_min_time)
+	{endif}
+	(L.L.engine_on) ! (L.L.ldn_run) &&
+	{if}
+		0 (S.L.ldn_run) (S.L.ldn_lock)
+	{endif}
+
+	(L.L.ldn_run) !
+	(L.L.ISAM_EngineEnabled) &&
+	(L.L.StartMode) 2 >= &&
+	(L.L.elec_busbar_main) 0 > &&
+	{if}
+		(L.L.antrieb_getr_gangwahl) 1 > (L.L.ldn_thr) 0 > && (L.L.ldn_v) (L.L.Throttle) (F.L.ldn_v_diesel) > &&
+		(L.L.ldn_soc) (C.L.ldn_soc_on) < ||
+		(L.L.bremse_p_tank01) (L.L.bremse_p_tank02) min 650000 < ||
+		{if}
+			1 (S.L.ldn_run) (S.L.engine_on) (S.L.engine_injection_on)
+			0 (S.L.ldn_lock)
+			600 (S.L.engine_n)
+			(C.L.ldn_run_min) (S.L.engine_min_time)
+			(T.L.ev_enginestart_nostm)
+		{endif}
+	{endif}
+
+	(L.L.ldn_run)
+	{if}
+		(L.L.antrieb_getr_gangwahl) 1 = !
+		(L.L.ldn_v) 1 < &&
+		(L.L.ldn_thr) 0 = &&
+		(L.L.engine_min_time) 0 = &&
+		(L.L.ldn_soc) (C.L.ldn_soc_off) > &&
+		(L.L.bremse_p_tank01) (L.L.bremse_p_tank02) min 700000 > &&
+		(L.L.StartMode) 2 < ||
+		{if}
+			0 (S.L.ldn_run) (S.L.ldn_lock) (S.L.engine_on) (S.L.engine_injection_on)
+			(T.L.ev_engineshutdown)
+		{endif}
+	{endif}
+
+	(L.L.ldn_run) (S.L.generator)
+{end}
+
+'	----------------------------------------------------------------------
+'	Which gear, and when
+'	----------------------------------------------------------------------
+{macro:ldn_schedule}
+	0 (S.L.ldn_target)
+
+	(L.L.ldn_phase) 0 = (L.L.antrieb_getr_gangwahl) 1 > &&
+	{if}
+'		Standing: starting gear is already in
+		(L.L.ldn_v) 1 < (L.L.antrieb_getr_gang) (C.L.ldn_start_gear) = ! &&
+		{if}
+			(C.L.ldn_start_gear) (S.L.antrieb_getr_gang)
+			(L.L.ldn_nout) (C.L.ldn_start_gear) (F.L.antrieb_getr_ratio) * (S.L.ldn_nin)
+		{endif}
+
+		(L.L.ldn_kick) (L.L.ldn_v) 8 > &&
+		{if}
+'			Kickdown: drop to the lowest gear that still leaves revs in hand,
+'			at most three steps. Already high enough: keep the gear.
+			(C.L.ldn_kick_n_down) (S.L.ldn_need)
+			(M.L.ldn_pick_low)
+			(L.L.ldn_pick) (L.L.antrieb_getr_gang) 3 - max (S.L.ldn_pick)
+'			Below the starting gear only when the bus is not getting away, e.g. on a hill
+			(L.L.antrieb_beschleunigung) 0.3 >
+			{if}
+				(L.L.ldn_pick) (C.L.ldn_start_gear) max (S.L.ldn_pick)
+			{endif}
+			(L.L.ldn_pick) (L.L.antrieb_getr_gang) < (L.L.ldn_since) 0.6 > &&
+			{if}
+				(L.L.ldn_pick) (S.L.ldn_target)
+			{endif}
+			(L.L.ldn_nin) (C.L.ldn_kick_n_up) > (L.L.antrieb_getr_gang) 12 < &&
+			{if}
+				(L.L.antrieb_getr_gang) 1 + (S.L.ldn_target)
+			{endif}
+		{else}
+'			Upshift. Not while slowing down, not just after a kickdown,
+'			not while the diesel is being brought up to speed
+			(L.L.ldn_nin) (L.L.ldn_thr) (F.L.ldn_n_up) >
+			(L.L.ldn_since) (C.L.ldn_t_min) > &&
+			(L.L.ldn_hold) 0 = &&
+			(L.L.antrieb_beschleunigung) -0.05 > &&
+			(L.L.ldn_run) (L.L.ldn_lock) = &&
+			(L.L.ldn_nin) (C.L.ldn_kick_n_up) > ||
+			(L.L.antrieb_getr_gang) 12 < &&
+			{if}
+				(L.L.ldn_thr) (F.L.ldn_n_land) (S.L.ldn_need)
+				(M.L.ldn_pick_high)
+				(L.L.ldn_thr) 0.7 > {if} 1 {else} 2 {endif} (L.L.antrieb_getr_gang) + (L.L.ldn_pick) min
+				(L.L.antrieb_getr_gang) 1 + max 12 min (S.L.ldn_target)
+			{endif}
+
+'			Downshift, skipping gears when the road speed allows it
+			(L.L.ldn_nin) (L.L.ldn_thr) (F.L.ldn_n_down) <
+			(L.L.ldn_since) 0.6 > &&
+			(L.L.antrieb_getr_gang) (C.L.ldn_start_gear) > &&
+			(L.L.ldn_v) 1 >= &&
+			{if}
+				(L.L.ldn_thr) (F.L.ldn_n_land_dn) (S.L.ldn_need)
+				(M.L.ldn_pick_high)
+				(L.L.ldn_pick) (C.L.ldn_start_gear) max (L.L.antrieb_getr_gang) 1 - min (S.L.ldn_target)
+			{endif}
+		{endif}
+
+		(L.L.ldn_target) 0 >
+		{if}
+			1 (S.L.ldn_phase)
+			0 (S.L.ldn_ptime)
+			(L.L.antrieb_getr_gang) (S.L.ldn_gear_old)
+			(L.L.ldn_target) (S.L.ldn_pick)
+		{endif}
+	{endif}
+{end}
+
+'	----------------------------------------------------------------------
+'	The shift itself. ldn_pick holds the new gear while a shift runs
+'	----------------------------------------------------------------------
+{macro:ldn_sequence}
+	1 (S.L.ldn_k)
+
+	(L.L.ldn_phase) 0 >
+	{if}
+		(L.L.ldn_ptime) (L.L.ldn_dt) + (S.L.ldn_ptime)
+	{endif}
+
+	(L.L.ldn_phase) 3 =
+	{if}
+		(L.L.ldn_ptime) (C.L.ldn_t_on) / 1 min (S.L.ldn_k)
+		1 =
+		{if}
+			0 (S.L.ldn_phase) (S.L.ldn_since)
+		{endif}
+	{endif}
+
+	(L.L.ldn_phase) 2 =
+	{if}
+		0 (S.L.ldn_k)
+		(L.L.ldn_ptime) (C.L.ldn_t_sync) >
+		(L.L.ldn_lock) ! (L.L.engine_n) (L.L.ldn_nin) - abs 60 < || &&
+		(L.L.ldn_ptime) 1.2 > ||
+		{if}
+			3 (S.L.ldn_phase)
+			0 (S.L.ldn_ptime)
+		{endif}
+	{endif}
+
+	(L.L.ldn_phase) 1 =
+	{if}
+		1 (L.L.ldn_ptime) (C.L.ldn_t_off) / - 0 max (S.L.ldn_k)
+		0 =
+		{if}
+			(L.L.ldn_pick) (S.L.antrieb_getr_gang)
+			(L.L.ldn_nout) (L.L.antrieb_getr_gang) (F.L.antrieb_getr_ratio) * (S.L.ldn_nin)
+			2 (S.L.ldn_phase)
+			0 (S.L.ldn_ptime)
+			(M.L.ldn_shift_sound)
+		{endif}
+	{endif}
+{end}
+
+'	Same sound per gear as the add-on: six upshift clunks in turn, one for downshifts
+{macro:ldn_shift_sound}
+	(L.L.antrieb_getr_gang) (L.L.ldn_gear_old) >
+	{if}
+		(L.L.ldn_gear_old) 6 = {if} (T.L.ev_Gearshift_Bang6) {endif}
+		(L.L.ldn_gear_old) 7 = {if} (T.L.ev_Gearshift_Bang1) {endif}
+		(L.L.ldn_gear_old) 8 = {if} (T.L.ev_Gearshift_Bang2) {endif}
+		(L.L.ldn_gear_old) 9 = {if} (T.L.ev_Gearshift_Bang3) {endif}
+		(L.L.ldn_gear_old) 10 = {if} (T.L.ev_Gearshift_Bang4) {endif}
+		(L.L.ldn_gear_old) 11 = {if} (T.L.ev_Gearshift_Bang5) {endif}
+	{else}
+		(T.L.ev_Gearshift_BangN)
+	{endif}
+{end}
+
+'	----------------------------------------------------------------------
+'	Torque demand, diesel load and diesel speed
+'	----------------------------------------------------------------------
+{macro:ldn_diesel}
+	1 (S.L.engine_M_restriction)
+	0 (S.L.ldn_tin) (S.L.ldn_charge) (S.L.ldn_slip) (S.L.engine_internal_throttle) (S.L.antrieb_getr_M_an)
+
+'	Input shaft torque the pedal asks for
+	(L.L.antrieb_getr_gangwahl) 1 > (L.L.ldn_thr) 0 > &&
+	{if}
+		(L.L.ldn_thr) (F.L.ldn_pedal)
+		(C.L.ldn_P_max) (L.L.ldn_v) 3.6 / 1 max / (C.L.ldn_F_max) min * 0.47 *
+		(L.L.antrieb_getr_gang) (F.L.antrieb_getr_ratio) (C.L.antrieb_i_achse) * 0.95 * /
+		2500 (L.L.ldn_nin) - 60 / 0 max 1 min *
+		(S.L.ldn_tin)
+	{endif}
+
+	(L.L.ldn_run)
+	{if}
+		(L.L.ldn_lock)
+		{if}
+			(L.L.ldn_tin) 0 >
+			{if}
+				(L.L.ldn_thr) 0.7 < (L.L.ldn_soc) 0.6 < &&
+				{if}
+					1 (L.L.ldn_soc) 0.6 / - 150 * (S.L.ldn_charge)
+				{endif}
+				(L.L.ldn_nin) (F.L.engine_M_minThrottle) s0
+				(L.L.ldn_nin) (F.L.engine_M_maxThrottle) (L.L.engine_EC_MaxTorquePermitted) min l0 - 50 max s1
+				(L.L.ldn_tin) (L.L.ldn_charge) + l0 - l1 / 0 max 1 min (L.L.ldn_k) * (S.L.engine_internal_throttle)
+			{endif}
+'			Blip for a downshift
+			(L.L.ldn_phase) 2 = (L.L.engine_n) (L.L.ldn_nin) 60 - < &&
+			{if}
+				0.45 (S.L.engine_internal_throttle)
+			{endif}
+		{else}
+'			Coming up to input shaft speed before the clutch closes
+			(L.L.ldn_nin) 720 > (L.L.engine_n) (L.L.ldn_nin) 60 - < &&
+			{if}
+				0.45 (S.L.engine_internal_throttle)
+			{endif}
+'			Deep pedal or flat battery: the diesel helps from standstill on a slipping clutch
+			(L.L.ldn_nin) 1000 < (L.L.ldn_tin) 0 > && (L.L.engine_RPM_up) 0.5 > &&
+			(L.L.ldn_soc) 0.08 < (L.L.ldn_thr) (C.L.ldn_deep) >= || &&
+			{if}
+				1 (S.L.ldn_slip)
+				1050 (L.L.engine_n) - 300 / 0 max (L.L.ldn_thr) 0.6 * + 1 min (S.L.engine_internal_throttle)
+				(L.L.engine_n) 650 - 250 / 0 max 1 min 420 * (L.L.ldn_tin) min (S.L.antrieb_getr_M_an)
+			{endif}
+		{endif}
+		(L.L.antrieb_getr_gangwahl) 1 =
+		{if}
+			(L.L.Throttle) (S.L.engine_internal_throttle)
+		{endif}
+	{endif}
+
+	(M.L.engine_moment)
+
+	(L.L.ldn_run) (L.L.antrieb_getr_gangwahl) 1 > && (L.L.ldn_nin) 720 > && (L.L.engine_RPM_up) 0.5 > && (L.L.ldn_lock) ! && (L.L.ldn_slip) ! &&
+	(L.L.ldn_lock) (L.L.ldn_phase) 2 = && ||
+	{if}
+'		Electronic synchronising towards the input shaft
+		(L.L.ldn_nin) 2500 min (L.L.engine_n) -
+		(L.L.ldn_dt) -2200 * max (L.L.ldn_dt) 2600 * min
+		(L.L.engine_n) + (S.L.engine_n)
+		(L.L.ldn_nin) - abs 40 < (L.L.ldn_phase) 0 = &&
+		{if}
+			1 (S.L.ldn_lock)
+		{endif}
+	{else}
+		(L.L.ldn_lock)
+		{if}
+			(L.L.ldn_nin) 2500 min (S.L.engine_n)
+			650 <
+			{if}
+				0 (S.L.ldn_lock)
+			{endif}
+		{else}
+			(M.L.engine_acceleration)
+			(L.L.engine_n) 0 max (S.L.engine_n)
+			(L.L.ldn_slip) (L.L.ldn_nin) 720 > && (L.L.ldn_nin) (L.L.engine_n) 40 - >= &&
+			{if}
+				1 (S.L.ldn_lock)
+			{endif}
+		{endif}
+	{endif}
+	(L.L.ldn_lock) (S.L.antrieb_kupp)
+{end}
+
+'	----------------------------------------------------------------------
+'	Electric motor, regeneration, battery and wheel torque
+'	----------------------------------------------------------------------
+{macro:ldn_wheel}
+	0 (S.L.ldn_tem) (S.L.antrieb_retardermoment) (S.L.emotor_power)
+	(L.L.antrieb_getr_gang) (F.L.antrieb_getr_ratio) (S.L.antrieb_getr_ratio_act)
+
+'	What the motor can do now: torque, power, fade with road speed
+	(C.L.ldn_em_P) 9.549 * (L.L.ldn_nin) 1 max / (C.L.ldn_em_M) min (L.L.ldn_v) (F.L.leistungsabfall_90) * (S.L.ldn_tlim)
+
+	(L.L.antrieb_getr_gangwahl) 1 >
+	{if}
+		(L.L.ldn_lock)
+		{if}
+			(L.L.engine_M) (S.L.antrieb_getr_M_an)
+		{endif}
+
+		(L.L.ldn_tin) 0 >
+		{if}
+'			The motor fills whatever the diesel does not deliver yet, or charges
+			(L.L.ldn_tin) (L.L.antrieb_getr_M_an) -
+			(L.L.ldn_tlim) (L.L.ldn_soc) (F.L.ldn_soc_drive) * min
+			0 (L.L.ldn_charge) - max
+			(S.L.ldn_tem)
+		{else}
+			(L.L.Brake) 0.05 > (L.L.ldn_v) 3 > && (L.L.bremse_ABS_eingriff) ! && (L.L.ldn_soc) 0.97 < &&
+			{if}
+				(L.L.Brake) 0.05 - 0.3 / 1 min (L.L.ldn_v) 3 - 7 / 1 min * (C.L.ldn_regen_M) *
+				(L.L.antrieb_getr_ratio_act) (C.L.antrieb_i_achse) * /
+				(L.L.ldn_tlim) min /-/ (S.L.ldn_tem)
+			{endif}
+			(L.L.Brake) 0.05 <= (L.L.ldn_v) 5 < && (L.L.ldn_block) ! && (L.L.ldn_lock) ! &&
+			{if}
+				1 (L.L.ldn_v) 5 / - (C.L.ldn_creep_M) * (L.L.antrieb_getr_ratio_act) (C.L.antrieb_i_achse) * / (S.L.ldn_tem)
+			{endif}
+		{endif}
+
+		(L.L.ldn_tem) (L.L.ldn_k) * (S.L.ldn_tem) (L.L.antrieb_getr_ratio_act) * (C.L.antrieb_i_achse) * (S.L.emotor_power)
+		(L.L.antrieb_getr_M_an) (L.L.ldn_k) * (S.L.antrieb_getr_M_an)
+		(L.L.ldn_tem) + s0
+		0 > {if} 0.95 {else} 1 {endif} l0 * (L.L.antrieb_getr_ratio_act) * (C.L.antrieb_i_achse) * (S.L.M_Wheel)
+	{endif}
+
+	(L.L.antrieb_getr_gangwahl) 1 =
+	{if}
+		0 (S.L.M_Wheel)
+	{endif}
+
+'	Reverse is electric
+	(L.L.antrieb_getr_gangwahl) 0 =
+	{if}
+		(L.L.ldn_thr) -5000 * (L.L.Velocity) (F.L.leistungsabfall_R) * (S.L.emotor_power) (S.L.M_Wheel)
+		(L.L.antrieb_getr_ratio_act) (C.L.antrieb_i_achse) * / (S.L.ldn_tem)
+	{endif}
+
+'	Flags the dashboard and the regeneration sound listen to
+	(L.L.ldn_tem) 0 < (L.L.Brake) 0.05 > &&
+	{if}
+		1 (S.L.antrieb_retarder)
+		(L.L.antrieb_retarder_time_elapsed) (L.L.ldn_dt) + (S.L.antrieb_retarder_time_elapsed)
+		(L.L.emotor_power) (S.L.antrieb_retardermoment)
+	{else}
+		0 (S.L.antrieb_retarder) (S.L.antrieb_retarder_time_elapsed)
+	{endif}
+
+'	Battery. {if} leaves its condition on the stack, so collect the power in l1
+	(L.L.ldn_tem) (L.L.ldn_nin) * 9.549 / s0 s1
+	l0 0 > {if} l0 0.9 / s1 {else} l0 0.9 * s1 {endif}
+	(L.L.ldn_run) ! {if} l1 (C.L.ldn_aux_W) + s1 {endif}
+	(L.L.ldn_run) (L.L.ldn_lock) ! && (L.L.ldn_soc) 0.6 < && {if} l1 12000 - s1 {endif}
+	(L.L.StartMode) 2 < {if} 0 s1 {endif}
+	(L.L.ldn_soc) l1 (L.L.ldn_dt) * (C.L.ldn_batt_J) / - 0 max 1 min (S.L.ldn_soc)
+{end}

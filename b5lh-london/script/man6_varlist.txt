@@ -1,0 +1,15 @@
+man_dt
+man_v
+man_want
+man_refused
+man_kupp
+man_blocked
+man_thr
+man_gen
+man_soc
+man_tem
+man_tlim
+man_charge
+man_dried
+man_run
+man_sync

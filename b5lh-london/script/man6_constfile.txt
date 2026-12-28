@@ -1,0 +1,183 @@
+Fictional 6-speed manual for the B5LH body. All values are design choices.
+
+Gear ratios, -1 is reverse. The final drive (4.72) comes from the add-on:
+[newcurve]
+man_ratio
+[pnt]
+-1
+-6.4
+[pnt]
+0
+0
+[pnt]
+1
+6.98
+[pnt]
+2
+4.06
+[pnt]
+3
+2.74
+[pnt]
+4
+1.89
+[pnt]
+5
+1.31
+[pnt]
+6
+1
+
+Engine torque limit per gear, so first and reverse do not simply spin the wheels:
+[newcurve]
+man_torque
+[pnt]
+-1
+0.55
+[pnt]
+0
+1
+[pnt]
+1
+0.55
+[pnt]
+2
+0.85
+[pnt]
+3
+1
+[pnt]
+6
+1
+
+Clutch: grip by pedal travel (0 = released, 1 = floored), and torque when stuck / slipping (Nm):
+[newcurve]
+man_clutch
+[pnt]
+0
+1
+[pnt]
+0.2
+1
+[pnt]
+0.45
+0.35
+[pnt]
+0.7
+0
+[pnt]
+1
+0
+
+[const]
+man_M_haft
+1250
+
+[const]
+man_M_gleit
+1100
+
+Pedal travel needed to change gear (0 = gears go in without the clutch):
+[const]
+man_clutch_needed
+0.6
+
+The engine stalls below this speed when it is coupled (0 = never):
+[const]
+man_stall_n
+380
+
+A gear is refused if it would spin the engine faster than this:
+[const]
+man_n_refuse
+2700
+
+Speed (km/h) above which pressing the clutch in first starts the diesel:
+[const]
+man_roll
+0.5
+
+Battery charge (0..1) at which the diesel starts by itself, and where it may stop again:
+[const]
+man_soc_on
+0.12
+
+[const]
+man_soc_off
+0.30
+
+Shortest diesel run after an automatic start (s):
+[const]
+man_run_min
+10
+
+...and after a start with the key (s):
+[const]
+man_key_min
+5
+
+Diesel speed (rpm) and power (W) while it only charges the battery in first or neutral:
+[const]
+man_gen_n
+1200
+
+[const]
+man_gen_W
+40000
+
+Electric motor (Volvo data sheet: 800 Nm, 120 kW peak):
+[const]
+man_em_M
+800
+
+[const]
+man_em_P
+120000
+
+Highest tractive force in first and reverse (N), regenerative braking at the wheels (Nm):
+[const]
+man_F_max
+15500
+
+[const]
+man_regen_M
+4500
+
+Usable battery energy (J) and electric auxiliaries (W):
+[const]
+man_batt_J
+1730000
+
+[const]
+man_aux_W
+4000
+
+Pedal to tractive force in first and reverse:
+[newcurve]
+man_pedal
+[pnt]
+0
+0
+[pnt]
+0.3
+0.35
+[pnt]
+0.6
+0.7
+[pnt]
+1
+1
+
+Motor torque available by charge. Never zero: first gear must always move the bus,
+an empty battery is topped up by the running diesel:
+[newcurve]
+man_soc_drive
+[pnt]
+0
+0.4
+[pnt]
+0.08
+0.4
+[pnt]
+0.2
+1
