@@ -14,9 +14,12 @@ OMSI 2 / openOMSI 的车辆补丁。这里只放自己写的脚本、参数和�
 3. 勾选补丁，点“安装 / 更新”。以后用新版再装一次就是更新，也可以在这里卸载。
 
 补丁装在 OMSI 2 的 `Vehicles` 里，openOMSI 和原版 OMSI 2 都从那里读取车辆。
-程序没有数字签名，Windows 第一次运行时可能会弹出 SmartScreen 提示。
+程序没有数字签名：
 
-也可以用 Python 3.12 以上直接运行源码：
+- Windows 第一次运行时可能会弹出 SmartScreen 提示。
+- 开启了“智能应用控制”的 Windows 11 可能会直接拦截，提示“应用程序控制策略已阻止此文件”。这时请用下面的源码方式，不必为它关闭保护。
+
+源码方式需要 Python 3.12 以上。下载本仓库，在它的文件夹里运行：
 
 ```powershell
 python installer/app.py
