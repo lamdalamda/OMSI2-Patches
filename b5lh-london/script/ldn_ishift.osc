@@ -86,7 +86,7 @@
 	{else}
 		(L.L.ldn_kick) (L.L.Throttle) (C.L.ldn_kick_off) < (L.L.ldn_thr) 0 = || &&
 		{if}
-			0 (S.L.ldn_kick)
+			0 (S.L.ldn_kick) (S.L.ldn_kick_done)
 			(C.L.ldn_kick_hold) (S.L.ldn_hold)
 		{endif}
 	{endif}
@@ -107,6 +107,22 @@
 	(L.L.ldn_nout) 10 (F.L.antrieb_getr_ratio) * (L.L.ldn_need) >= {if} 10 (S.L.ldn_pick) {endif}
 	(L.L.ldn_nout) 11 (F.L.antrieb_getr_ratio) * (L.L.ldn_need) >= {if} 11 (S.L.ldn_pick) {endif}
 	(L.L.ldn_nout) 12 (F.L.antrieb_getr_ratio) * (L.L.ldn_need) >= {if} 12 (S.L.ldn_pick) {endif}
+{end}
+
+'	Next gear up: one at a time, 7-8-9-10. Only high revs skip a gear, 7-9-11,
+'	or two when the pedal is eased at high revs
+{macro:ldn_pick_up}
+	(L.L.ldn_thr_s) (F.L.ldn_n_land) s0
+	(L.L.ldn_nin) (C.L.ldn_skip_n) > s1
+	{if}
+		l0 (C.L.ldn_skip_land) min s0
+	{endif}
+	l0 (S.L.ldn_need)
+	(M.L.ldn_pick_high)
+	1 (L.L.ldn_nin) (C.L.ldn_skip_n) > +
+	(L.L.ldn_thr_s) 0.5 < (L.L.ldn_nin) (C.L.ldn_skip_n) > && +
+	(L.L.antrieb_getr_gang) + (L.L.ldn_pick) min
+	(L.L.antrieb_getr_gang) 1 + max 12 min (S.L.ldn_target)
 {end}
 
 '	Lowest forward gear that keeps the input shaft at or below ldn_need
@@ -180,13 +196,18 @@
 		0 (S.L.ldn_run) (S.L.ldn_lock)
 	{endif}
 
+'	Is the diesel wanted for driving? If not it may idle along uncoupled, the bus pulls
+'	away electrically. Once coupled it stays so
+	(L.L.antrieb_getr_gangwahl) 1 > (L.L.ldn_thr) 0 > && (L.L.ldn_v) (L.L.Throttle) (F.L.ldn_v_diesel) (L.L.ldn_soc) (F.L.ldn_v_charge) * > &&
+	(L.L.ldn_soc) (C.L.ldn_soc_on) < ||
+	(L.L.ldn_lock) || (L.L.ldn_want) (L.L.ldn_phase) 4 = && || (S.L.ldn_want)
+
 	(L.L.ldn_run) !
 	(L.L.ISAM_EngineEnabled) &&
 	(L.L.StartMode) 2 >= &&
 	(L.L.elec_busbar_main) 0 > &&
 	{if}
-		(L.L.antrieb_getr_gangwahl) 1 > (L.L.ldn_thr) 0 > && (L.L.ldn_v) (L.L.Throttle) (F.L.ldn_v_diesel) (L.L.ldn_soc) (F.L.ldn_v_charge) * > &&
-		(L.L.ldn_soc) (C.L.ldn_soc_on) < ||
+		(L.L.ldn_want)
 		(L.L.bremse_p_tank01) (L.L.bremse_p_tank02) min 650000 < ||
 		{if}
 			1 (S.L.ldn_run) (S.L.engine_on) (S.L.engine_injection_on)
@@ -194,14 +215,33 @@
 			600 (S.L.engine_n)
 			(C.L.ldn_run_min) (S.L.engine_min_time)
 			(T.L.ev_enginestart_nostm)
+
+'			On the move the motor has to turn the diesel over: no drive meanwhile (phase 4)
+			(L.L.ldn_v) 2 > (L.L.antrieb_getr_gangwahl) 1 > && (L.L.ldn_thr) 0 > && (L.L.ldn_phase) 0 = &&
+			{if}
+				4 (S.L.ldn_phase)
+				0 (S.L.ldn_ptime)
+				0.5 (S.L.ldn_tf)
+			{endif}
 		{endif}
+	{endif}
+
+'	The diesel idles on for a while after the bus has stopped, longer or shorter each time
+	(L.L.ldn_v) 1 < (L.L.ldn_thr) 0 = &&
+	{if}
+		(L.L.ldn_stand) 0 =
+		{if}
+			(C.L.ldn_stop_vary) random (C.L.ldn_stop_wait) + (S.L.ldn_stand_max)
+		{endif}
+		(L.L.ldn_stand) (L.L.ldn_dt) + 600 min (S.L.ldn_stand)
+	{else}
+		0 (S.L.ldn_stand)
 	{endif}
 
 	(L.L.ldn_run)
 	{if}
 		(L.L.antrieb_getr_gangwahl) 1 = !
-		(L.L.ldn_v) (C.L.ldn_v_stop) < &&
-		(L.L.ldn_thr) 0 = &&
+		(L.L.ldn_stand) (L.L.ldn_stand_max) > &&
 		(L.L.ldn_phase) 0 = &&
 		(L.L.engine_min_time) 0 = &&
 		(L.L.ldn_soc) (C.L.ldn_soc_off) > &&
@@ -243,13 +283,18 @@
 			{if}
 				(L.L.ldn_pick) (C.L.ldn_start_gear) max (S.L.ldn_pick)
 			{endif}
+'			Once per kickdown, or the gears skipped going up would be taken back.
+'			Again only when the engine labours, e.g. on a hill
 			(L.L.ldn_pick) (L.L.antrieb_getr_gang) < (L.L.ldn_since) 0.6 > &&
+			(L.L.ldn_kick_done) ! (L.L.ldn_nin) (C.L.ldn_kick_n_again) < || &&
 			{if}
 				(L.L.ldn_pick) (S.L.ldn_target)
+				1 (S.L.ldn_kick_done)
 			{endif}
 			(L.L.ldn_nin) (C.L.ldn_kick_n_up) > (L.L.antrieb_getr_gang) 12 < &&
 			{if}
-				(L.L.antrieb_getr_gang) 1 + (S.L.ldn_target)
+				(M.L.ldn_pick_up)
+				1 (S.L.ldn_kick_done)
 			{endif}
 		{else}
 '			Upshift. Not while braking or losing speed quickly (hill), not just after
@@ -260,15 +305,11 @@
 			(L.L.ldn_hold) 0 = &&
 			(L.L.Brake) 0.05 <= &&
 			(L.L.antrieb_beschleunigung) -0.5 > &&
-			(L.L.ldn_run) (L.L.ldn_lock) = &&
+			(L.L.ldn_run) (L.L.ldn_want) && (L.L.ldn_lock) = &&
 			(L.L.ldn_nin) (C.L.ldn_kick_n_up) > ||
 			(L.L.antrieb_getr_gang) 12 < &&
 			{if}
-				(L.L.ldn_thr_s) (F.L.ldn_n_land) (S.L.ldn_need)
-				(M.L.ldn_pick_high)
-				1
-				(L.L.ldn_thr_s) 0.7 <= (L.L.ldn_thr_s) 0.5 < (L.L.ldn_nin) 1900 > && + + (L.L.antrieb_getr_gang) + (L.L.ldn_pick) min
-				(L.L.antrieb_getr_gang) 1 + max 12 min (S.L.ldn_target)
+				(M.L.ldn_pick_up)
 			{endif}
 
 '			Downshift, skipping gears when the road speed allows it
@@ -281,6 +322,18 @@
 				(M.L.ldn_pick_high)
 				(L.L.ldn_pick) (C.L.ldn_start_gear) max (L.L.antrieb_getr_gang) 1 - min (S.L.ldn_target)
 			{endif}
+
+'			Braking: down earlier, so that the diesel turns fast enough to brake along
+			(L.L.Brake) 0.05 > (L.L.ldn_run) && (L.L.ldn_lock) &&
+			(L.L.ldn_nin) (L.L.Brake) (F.L.ldn_n_brake) < &&
+			(L.L.ldn_since) (C.L.ldn_t_min_brake) > &&
+			(L.L.antrieb_getr_gang) (C.L.ldn_start_gear) > &&
+			(L.L.ldn_v) 12 >= &&
+			{if}
+				(C.L.ldn_n_brake_max) (S.L.ldn_need)
+				(M.L.ldn_pick_low)
+				(L.L.ldn_pick) (L.L.antrieb_getr_gang) 3 - max (C.L.ldn_start_gear) max (L.L.antrieb_getr_gang) 1 - min (S.L.ldn_target)
+			{endif}
 		{endif}
 
 		(L.L.ldn_target) 0 >
@@ -289,6 +342,12 @@
 			0 (S.L.ldn_ptime)
 			(L.L.antrieb_getr_gang) (S.L.ldn_gear_old)
 			(L.L.ldn_target) (S.L.ldn_pick)
+'			Downshifts off the pedal are quick; the others take as long as the add-on's
+			1 (S.L.ldn_tf)
+			(L.L.ldn_target) (L.L.antrieb_getr_gang) < (L.L.ldn_thr) 0 = &&
+			{if}
+				(C.L.ldn_t_brake) (S.L.ldn_tf)
+			{endif}
 		{endif}
 	{endif}
 {end}
@@ -304,9 +363,29 @@
 		(L.L.ldn_ptime) (L.L.ldn_dt) + (S.L.ldn_ptime)
 	{endif}
 
+	(L.L.ldn_phase) 4 =
+	{if}
+		1 (L.L.ldn_ptime) 0.25 / - 0 max (S.L.ldn_k)
+'		Fast enough already: use the pause to take the next gear and couple in that one
+		0 = (L.L.ldn_lock) ! && (L.L.ldn_want) && (L.L.ldn_kick) ! && (L.L.ldn_nin) (C.L.ldn_start_n_up) > && (L.L.antrieb_getr_gang) 12 < &&
+		{if}
+			(L.L.antrieb_getr_gang) (S.L.ldn_gear_old)
+			1 + (S.L.antrieb_getr_gang)
+			(L.L.ldn_nout) (L.L.antrieb_getr_gang) (F.L.antrieb_getr_ratio) * (S.L.ldn_nin)
+			(M.L.ldn_shift_sound)
+		{endif}
+		(L.L.ldn_ptime) (C.L.ldn_t_start) >
+		(L.L.ldn_lock) (L.L.ldn_want) ! || &&
+		(L.L.ldn_ptime) 2.5 > ||
+		{if}
+			3 (S.L.ldn_phase)
+			0 (S.L.ldn_ptime)
+		{endif}
+	{endif}
+
 	(L.L.ldn_phase) 3 =
 	{if}
-		(L.L.ldn_ptime) (C.L.ldn_t_on) / 1 min (S.L.ldn_k)
+		(L.L.ldn_ptime) (C.L.ldn_t_on) (L.L.ldn_tf) * / 1 min (S.L.ldn_k)
 		1 =
 		{if}
 			0 (S.L.ldn_phase) (S.L.ldn_since)
@@ -316,7 +395,7 @@
 	(L.L.ldn_phase) 2 =
 	{if}
 		0 (S.L.ldn_k)
-		(L.L.ldn_ptime) (C.L.ldn_t_sync) >
+		(L.L.ldn_ptime) (C.L.ldn_t_sync) (L.L.ldn_tf) * >
 		(L.L.ldn_lock) ! (L.L.engine_n) (L.L.ldn_nin) - abs 60 < || &&
 		(L.L.ldn_ptime) 2 > ||
 		{if}
@@ -327,7 +406,7 @@
 
 	(L.L.ldn_phase) 1 =
 	{if}
-		1 (L.L.ldn_ptime) (C.L.ldn_t_off) / - 0 max (S.L.ldn_k)
+		1 (L.L.ldn_ptime) (C.L.ldn_t_off) (L.L.ldn_tf) * / - 0 max (S.L.ldn_k)
 		0 =
 		{if}
 '			Braking hard: the bus is slower by now, so choose the lower gear again
@@ -400,7 +479,7 @@
 			{endif}
 		{else}
 '			Coming up to input shaft speed before the clutch closes
-			(L.L.ldn_nin) 720 > (L.L.engine_n) (L.L.ldn_nin) 60 - < &&
+			(L.L.ldn_nin) 720 > (L.L.engine_n) (L.L.ldn_nin) 60 - < && (L.L.ldn_want) &&
 			{if}
 				0.45 (S.L.engine_internal_throttle)
 			{endif}
@@ -421,16 +500,22 @@
 
 	(M.L.engine_moment)
 
-	(L.L.ldn_run) (L.L.antrieb_getr_gangwahl) 1 > && (L.L.ldn_nin) 720 > && (L.L.engine_RPM_up) 0.5 > && (L.L.ldn_lock) ! && (L.L.ldn_slip) ! &&
+'	Nearly stopped during a shift: let go, or the diesel is dragged below idle
+	(L.L.ldn_lock) (L.L.ldn_phase) 2 = && (L.L.ldn_nin) 720 < &&
+	{if}
+		0 (S.L.ldn_lock)
+	{endif}
+
+	(L.L.ldn_run) (L.L.antrieb_getr_gangwahl) 1 > && (L.L.ldn_nin) 720 > && (L.L.engine_RPM_up) 0.5 > (L.L.ldn_phase) 4 = (L.L.ldn_k) 0 = && || && (L.L.ldn_want) && (L.L.ldn_lock) ! && (L.L.ldn_slip) ! &&
 	(L.L.ldn_lock) (L.L.ldn_phase) 2 = && ||
 	{if}
 '		Electronic synchronising towards the input shaft
 '		In a shift it takes its time, as the real one does; joining in may be quicker
-		(L.L.ldn_phase) 2 = {if} (C.L.ldn_sync_fall) s0 (C.L.ldn_sync_rise) s1 {else} 2200 s0 2600 s1 {endif}
+		(L.L.ldn_phase) 2 = {if} (C.L.ldn_sync_fall) s0 (C.L.ldn_sync_rise) (L.L.ldn_tf) / s1 {else} 2200 s0 2600 s1 {endif}
 		(L.L.ldn_nin) 2500 min (L.L.engine_n) -
 		(L.L.ldn_dt) l0 * /-/ max (L.L.ldn_dt) l1 * min
 		(L.L.engine_n) + (S.L.engine_n)
-		(L.L.ldn_nin) - abs 40 < (L.L.ldn_phase) 0 = &&
+		(L.L.ldn_nin) - abs 40 < (L.L.ldn_phase) 0 = (L.L.ldn_phase) 4 = || &&
 		{if}
 			1 (S.L.ldn_lock)
 		{endif}

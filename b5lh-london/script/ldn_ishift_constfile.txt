@@ -41,20 +41,20 @@ ldn_kick_hold
 Shift times (s): torque off, minimum neutral/synchronising, torque on (ASSUMED):
 [const]
 ldn_t_off
-0.35
+0.40
 
 [const]
 ldn_t_sync
-0.70
+0.95
 
 [const]
 ldn_t_on
-0.55
+1.00
 
 How fast the diesel changes speed in a shift, rpm per second (ASSUMED):
 [const]
 ldn_sync_fall
-900
+800
 
 [const]
 ldn_sync_rise
@@ -122,7 +122,7 @@ ldn_soc_off
 Shortest diesel run (s) (ASSUMED):
 [const]
 ldn_run_min
-10
+30
 
 Pedal position (after the 5 % dead zone) from which the diesel helps right from standstill:
 [const]
@@ -169,10 +169,40 @@ ldn_v_charge
 1
 1.7
 
-Off the pedal below this speed (km/h) the diesel stops, if charge and air pressure allow (ASSUMED):
+Starting the diesel on the move: the motor turns it over and the bus gets no drive for this long (s),
+then the pull comes back within half a second (ASSUMED):
 [const]
-ldn_v_stop
+ldn_t_start
+1.2
+
+Above this input speed (rpm) it couples in the next gear up, e.g. 8th instead of 7th (ASSUMED):
+[const]
+ldn_start_n_up
+1450
+
+After stopping the diesel idles on this long (s), plus a random part (s) (ASSUMED).
+The add-on runs it for 30-60 s after each start and never stops it on the move:
+[const]
+ldn_stop_wait
 12
+
+[const]
+ldn_stop_vary
+12
+
+An upshift above this engine speed skips a gear, 7-9-11, if the revs stay above the second value (ASSUMED):
+[const]
+ldn_skip_n
+2000
+
+[const]
+ldn_skip_land
+1200
+
+A held kickdown shifts down a second time only below this engine speed:
+[const]
+ldn_kick_n_again
+1150
 
 Upshift speed (rpm) by pedal (ASSUMED):
 [newcurve]
@@ -231,6 +261,36 @@ ldn_n_down
 [pnt]
 1
 920
+
+While braking it shifts down below this speed (rpm), by brake pedal, so that the diesel brakes along (ASSUMED):
+[newcurve]
+ldn_n_brake
+[pnt]
+0.05
+950
+[pnt]
+0.15
+1100
+[pnt]
+0.35
+1250
+[pnt]
+1
+1250
+
+...into the lowest gear that stays below this speed (rpm):
+[const]
+ldn_n_brake_max
+2000
+
+Shortest time between two of them (s), and how long they take compared with an upshift:
+[const]
+ldn_t_min_brake
+0.5
+
+[const]
+ldn_t_brake
+0.5
 
 Engine speed aimed for after a downshift (ASSUMED):
 [newcurve]

@@ -25,3 +25,8 @@ ldn_tem
 ldn_tlim
 ldn_soc
 ldn_thr_s
+ldn_stand
+ldn_stand_max
+ldn_kick_done
+ldn_tf
+ldn_want
