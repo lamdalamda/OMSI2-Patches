@@ -7,6 +7,10 @@ OMSI 2 / openOMSI 的车辆补丁。这里只放自己写的脚本、参数和�
 |---|---|---|
 | [b5lh-london](b5lh-london/) | 伦敦 Volvo B5LH / B5TL：I-Shift 混动逻辑、后排发动机声、6 速手动版（混动和纯柴油） | OMSI 2 Add-On Masterbus Gen 3 Pack |
 
+## 经验文档
+
+[agent_skills](agent_skills/) 里是做 OMSI 内容的经验总结，人和 AI 助手都可以读。目前有[制作地图](agent_skills/omsi-map/SKILL.md)，实例是[香港大屿山 3M 线](agent_skills/omsi-map/lantau-3m.md)。这些只是文档，不会出现在安装程序里。
+
 ## 安装
 
 1. 下载 `OMSI2-Patches-Setup.exe`（[Releases](https://github.com/lamdalamda/OMSI2-Patches/releases)），直接运行，不需要装 Python。
