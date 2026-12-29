@@ -267,16 +267,16 @@ While braking it shifts down below this speed (rpm), by brake pedal, so that the
 ldn_n_brake
 [pnt]
 0.05
-950
+900
 [pnt]
 0.15
-1100
+1000
 [pnt]
 0.35
-1250
+1100
 [pnt]
 1
-1250
+1100
 
 ...into the lowest gear that stays below this speed (rpm):
 [const]
@@ -290,7 +290,7 @@ ldn_t_min_brake
 
 [const]
 ldn_t_brake
-0.5
+0.77
 
 Engine speed aimed for after a downshift (ASSUMED):
 [newcurve]
