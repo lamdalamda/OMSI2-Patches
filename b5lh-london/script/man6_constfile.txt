@@ -85,7 +85,7 @@ man_clutch_needed
 The engine stalls below this speed when it is coupled (0 = never):
 [const]
 man_stall_n
-380
+500
 
 A gear is refused if it would spin the engine faster than this:
 [const]
