@@ -33,6 +33,20 @@ ldn_kick_n_down
 ldn_kick_n_up
 2300
 
+Kickdown that gains less speed than this (m/s2) for this long (s) means a hill: 6th gear at once (ASSUMED):
+[const]
+ldn_climb_a
+0.3
+
+[const]
+ldn_climb_t
+0.25
+
+...as soon as it would turn the engine no faster than this (rpm). The shift itself costs about 5 km/h:
+[const]
+ldn_climb_n
+2450
+
 After lifting off a kickdown the gear is held this long (s):
 [const]
 ldn_kick_hold

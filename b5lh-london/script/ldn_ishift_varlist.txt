@@ -30,3 +30,4 @@ ldn_stand_max
 ldn_kick_done
 ldn_tf
 ldn_want
+ldn_stuck

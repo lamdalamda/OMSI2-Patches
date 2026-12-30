@@ -92,6 +92,13 @@
 	{endif}
 
 	(L.L.ldn_since) (L.L.ldn_dt) + 20 min (S.L.ldn_since)
+'	Kickdown and still hardly gaining speed: a hill. How long already?
+	(L.L.ldn_kick) (L.L.ldn_phase) 0 = && (L.L.antrieb_beschleunigung) (C.L.ldn_climb_a) < &&
+	{if}
+		(L.L.ldn_stuck) (L.L.ldn_dt) + 5 min (S.L.ldn_stuck)
+	{else}
+		0 (S.L.ldn_stuck)
+	{endif}
 	(L.L.engine_min_time) (L.L.ldn_dt) - 0 max (S.L.engine_min_time)
 	(L.L.ldn_nout) (L.L.antrieb_getr_gang) (F.L.antrieb_getr_ratio) abs * (S.L.ldn_nin)
 {end}
@@ -279,7 +286,7 @@
 			(M.L.ldn_pick_low)
 			(L.L.ldn_pick) (L.L.antrieb_getr_gang) 3 - max (S.L.ldn_pick)
 '			Below the starting gear only when the bus is not getting away, e.g. on a hill
-			(L.L.antrieb_beschleunigung) 0.3 >
+			(L.L.antrieb_beschleunigung) (C.L.ldn_climb_a) >
 			{if}
 				(L.L.ldn_pick) (C.L.ldn_start_gear) max (S.L.ldn_pick)
 			{endif}
@@ -291,7 +298,20 @@
 				(L.L.ldn_pick) (S.L.ldn_target)
 				1 (S.L.ldn_kick_done)
 			{endif}
+'			Losing the fight with a hill: into the hill gear at once, as soon as its revs allow,
+'			past the gears between. The bus slows down during the shift, so the revs land lower
+			(L.L.ldn_stuck) (C.L.ldn_climb_t) > (L.L.ldn_since) 0.6 > &&
+			(L.L.antrieb_getr_gang) (C.L.ldn_gear_min) > &&
+			(L.L.ldn_nout) (C.L.ldn_gear_min) (F.L.antrieb_getr_ratio) * (C.L.ldn_climb_n) <= &&
+			{if}
+				(C.L.ldn_gear_min) (S.L.ldn_target)
+				1 (S.L.ldn_kick_done)
+			{endif}
+'			Up again. On a hill, 6th to 8th only when there is pull to spare, counting what the rev
+'			limit holds back: the shift costs speed and the bus would drop straight back
+			(L.L.antrieb_beschleunigung) 1 2500 (L.L.ldn_nin) - 60 / 0 max 1 min - (C.L.ldn_F_max) * 12000 / + s0
 			(L.L.ldn_nin) (C.L.ldn_kick_n_up) > (L.L.antrieb_getr_gang) 12 < &&
+			(L.L.antrieb_getr_gang) 8 > l0 (C.L.ldn_climb_a) 0.05 + > || &&
 			{if}
 				(M.L.ldn_pick_up)
 				1 (S.L.ldn_kick_done)
@@ -342,9 +362,9 @@
 			0 (S.L.ldn_ptime)
 			(L.L.antrieb_getr_gang) (S.L.ldn_gear_old)
 			(L.L.ldn_target) (S.L.ldn_pick)
-'			Downshifts off the pedal are quick; the others take as long as the add-on's
+'			Downshifts off the pedal and into the hill gear are quick; the others take as long as the add-on's
 			1 (S.L.ldn_tf)
-			(L.L.ldn_target) (L.L.antrieb_getr_gang) < (L.L.ldn_thr) 0 = &&
+			(L.L.ldn_target) (L.L.antrieb_getr_gang) < (L.L.ldn_thr) 0 = (L.L.ldn_target) (C.L.ldn_start_gear) < || &&
 			{if}
 				(C.L.ldn_t_brake) (S.L.ldn_tf)
 			{endif}
