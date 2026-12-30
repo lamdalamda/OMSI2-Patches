@@ -2,7 +2,7 @@
 
     python build.py "C:/Program Files (x86)/Steam/steamapps/common/OMSI 2"
 
-Creates Vehicles/claude_b5lh with three buses. The add-on's own
+Creates Vehicles/claude_b5lh with five buses. The add-on's own
 folders are only read. --check verifies the add-on and writes nothing.
 """
 from pathlib import Path
@@ -24,14 +24,22 @@ B5LH = dict(bus='G3-B5LH_DD.bus', title='Gen 3 Stealth (B5LH)', model='Model/mod
             sound='sound_D5K_LH.cfg', gearbox='Volvo_iShift_12R')
 B5TL = dict(bus='G2-B5TL_DD.bus', title='Gen 3 (B5TL)', model='Model/model_TL_G2.cfg',
             sound='sound_D5K.cfg', gearbox='ZF-Eco')
+# The B8TL is the Stealth body of the B5LH with the B5TL's diesel scripts and a bigger engine
+B8TL = dict(bus='G3-B5LH_DD.bus', title='Gen 3 Stealth (B5LH)', model='Model/model_LH_G3.cfg',
+            sound='sound_D5K.cfg', gearbox='ZF-Eco', d8k=True)
+ENGINE, GEARS = 'Script/Volvo/engine_constfile_D5K240.txt', 'Script/Gearbox/ZF-6AP-1200B.txt'
+D8K_SOUND = 'YC_Veiling/Sound/sound_D8K.cfg'      # D8K recordings, if the Yorkshire Counties add-on is installed
 
 # parts: names of the .osc / _varlist.txt / _constfile.txt in script/. The first replaces the
 # add-on's gearbox. soc: variable with the battery charge, for the dash screen.
-# tick: the last gear with the engine's ticking.
+# tick: the last gear with the engine's ticking. const: other values for a script.
 VARIANTS = {
     'claude_b5lh_opti': dict(base=B5LH, parts=['ldn_ishift', 'gear_display', 'kneel'], soc='ldn_soc', tick=10),
     'claude_b5lh_MT': dict(base=B5LH, parts=['man6', 'man_lever', 'gear_display', 'kneel'], soc='man_soc', tick=4, model='Model/model_LH_G3_MT.cfg'),
     'claude_b5tl_MT': dict(base=B5TL, parts=['man6d', 'man_lever', 'gear_display', 'kneel'], soc=None, tick=4, model='Model/model_TL_G2.cfg'),
+    'claude_b8tl_AT': dict(base=B8TL, parts=['zf_d8k', 'gear_display', 'kneel'], soc=None, tick=4),
+    'claude_b8tl_MT': dict(base=B8TL, parts=['man6d', 'man_lever', 'gear_display', 'kneel'], soc=None, tick=4, model='Model/model_LH_G3_MT.cfg',
+                           const={'man6d': 'man6d_d8k'}),
 }
 
 
@@ -62,6 +70,8 @@ def add_to_list(text, section, entry):
 
 def make_bus(text, name, v):
     base = v['base']
+    if base.get('d8k'):
+        text = diesel_bus(text)
     text = once(text, f"[friendlyname]\n[MS] Masterbus (London)\n{base['title']}\n",
                 f"[friendlyname]\n[MS] Masterbus (London)\n{name}\n", 'friendlyname')
     text = once(text, 'sound\\' + base['sound'], f'sound\\sound_{name}.cfg', 'sound entry')
@@ -72,13 +82,90 @@ def make_bus(text, name, v):
         if part != v['parts'][0]:
             text = add_to_list(text, 'script', f'script\\patch\\{part}.osc')
         for kind, section in (('varlist', 'varnamelist'), ('constfile', 'constfile')):
-            if (HERE / f'script/{part}_{kind}.txt').is_file():
-                text = add_to_list(text, section, f'script\\patch\\{part}_{kind}.txt')
+            file = v.get('const', {}).get(part, part) if kind == 'constfile' else part
+            if (HERE / f'script/{file}_{kind}.txt').is_file():
+                text = add_to_list(text, section, f'script\\patch\\{file}_{kind}.txt')
     if v['soc']:
         text = once(text, '..\\MS_G3Pack\\script\\Volvo\\DashScreen\\screen_e6.osc', f'script\\patch\\screen_{name}.osc', 'screen entry')
         text = add_to_list(text, 'varnamelist', 'script\\patch\\battery_varlist.txt')
         text = add_to_list(text, 'stringvarnamelist', 'script\\patch\\battery_stringvarlist.txt')
     return text
+
+
+def diesel_bus(text):
+    """The B5LH's bus file with the B5TL's scripts, for the D8K engine."""
+    dlc = '..\\MS_G3Pack\\script\\'
+    for old, new in (('sound\\sound_D5K_LH.cfg', 'sound\\sound_D5K.cfg'),
+                     ('script\\Volvo\\Volvo-Hybrid_Main.osc', 'script\\Volvo\\Volvo_Main.osc'),
+                     (dlc + 'Gearbox\\Volvo_iShift_12R.osc', dlc + 'Gearbox\\ZF-Eco.osc'),
+                     (dlc + 'Volvo\\engine_hybrid.osc', dlc + 'Volvo\\engine.osc'),
+                     (dlc + 'Volvo\\engine_constfile_D5K240-H.txt', 'script\\patch\\engine_d8k_constfile.txt'),
+                     (dlc + 'Gearbox\\Volvo_iShift_12R_constfile.txt', 'script\\patch\\zf_d8k_constfile.txt'),
+                     ('[mass]\n11.255\n', '[mass]\n11.4\n')):     # B5TL 11.109 t; about 0.3 t more engine and gearbox
+        text = once(text, old, new, old)
+    text, n = re.subn(r'(?s)(\[description\]\n).*?(\[end\]\n)', r'\1Volvo B8TL, a two-axle double decker with the 7.7 litre D8K350 engine '
+                      r'(350 hp, 1400 Nm).\nStealth body and London equipment of the B5LH. Made by OMSI2-Patches.\n\2', text, count=1)
+    if n != 1:
+        sys.exit('description not found in the .bus file')
+    return text
+
+
+def set_const(text, name, value):
+    text, n = re.subn(rf'(?m)^(\[const\]\n{re.escape(name)}\n)\S+$', rf'\g<1>{value:g}', text)
+    if n != 1:
+        sys.exit(f'constant {name}: expected once, found {n}. The add-on version may differ; nothing changed.')
+    return text
+
+
+def set_curve(text, name, points):
+    new = f'[newcurve]\n{name}\n' + ''.join(f'[pnt]\n{x:g}\n{y:g}\n' for x, y in points)
+    text, n = re.subn(rf'\[newcurve\]\n{re.escape(name)}\n\s*(?:\[pnt\]\n\s*\S+\n\s*\S+\s*?\n\s*)+', lambda m: new + '\n', text)
+    if n != 1:
+        sys.exit(f'curve {name}: expected once, found {n}. The add-on version may differ; nothing changed.')
+    return text
+
+
+# Volvo's D8K350 data sheet: 1400 Nm at 1200-1600 rpm, 258 kW at 2200, 2650 at most, exhaust brake
+# 137 kW at 2650 (494 Nm). The points between are ASSUMED, shaped like the add-on's D5K.
+D8K_FULL = [(50, 0), (600, 850), (800, 1050), (900, 1150), (1000, 1250), (1100, 1340), (1200, 1400), (1600, 1400), (1700, 1360),
+            (1900, 1255), (2000, 1210), (2100, 1165), (2200, 1120), (2300, 1000), (2400, 800), (2650, 0)]
+# The add-on's D5K values times 7.7 / 5.1, the size of the engines. So is the inertia: it revs up and
+# runs down as the D5K does
+D8K_DRAG = [(50, 0), (300, 530), (599, 455), (600, 0), (700, -150), (750, -380), (1000, -500), (2650, -550)]
+
+
+def d8k_constants(engine, gears):
+    for name, value in (('engine_M_MaxTorque', 1400), ('torque_apex_at_RPM', 1400), ('engine_governed_max_RPM', 2650),
+                        ('engine_J', 7.7), ('engine_starterM', 1500)):
+        engine = set_const(engine, name, value)
+    engine = set_curve(engine, 'engine_M_maxThrottle', D8K_FULL)
+    for name in ('engine_M_minThrottle', 'engine_M_minThrottle_HighRPM'):
+        engine = set_curve(engine, name, D8K_DRAG)
+    engine = set_curve(engine, 'rpmgov', [(0, 1), (2400, 1), (2450, 0)])
+    for v in (60, 70, 80, 90):          # no speed limiter; speedgov_DEFLimit stays
+        engine = set_curve(engine, f'speedgov_{v}', [(-300, 1), (300, 1)])
+    return engine, set_const(gears, 'kickdown_enable', 1)
+
+
+def d8k_gearbox(text):
+    """The add-on's ZF EcoLife, with kickdown from 90 % and the drag of the engine kept for the brake pedal."""
+    what = 'ZF-Eco.osc'
+    text = once(text, '\t\t(L.L.throttle) 1 =\n', '\t\t(L.L.throttle) 0.9 >\n', what)
+    text = once(text, '\t\t\tl1 (S.L.antrieb_getr_M_an)\n', '''\t\t\t(L.L.Brake) 0.05 - 0.3 / 0 max 1 min 0.8 * 0.1 + s7
+			1 l1 0 < 1 l7 - * - l1 * (S.L.antrieb_getr_M_an)
+''', what)
+    start = text.index('{macro:antrieb_frame}')
+    end = text.index('{end}', start)
+    return text[:end] + '''
+'	Gear for the figure in the dash and the engine sounds: -1, 0, 1 to 6
+	(L.L.antrieb_getr_gangwahl) 1 >
+	{if}
+		(L.L.antrieb_getr_aktugang) 1 max (S.L.antrieb_getr_gang)
+	{else}
+		(L.L.antrieb_getr_gangwahl) 1 - (S.L.antrieb_getr_gang)
+	{endif}
+	(M.L.gear_display)
+''' + text[end:]
 
 
 def make_model(text, lever=False):
@@ -333,7 +420,29 @@ def longer_ticking(block, gear):
     return curves[0] + '[volcurve]\n' + speed.rstrip() + '\n\n' + curve('v_ticking', TICK_RPM) + curve('antrieb_getr_gang', [(gear, 1), (gear + 1, 0)])
 
 
-def make_sound(text, radius, volume, tick, clunks=''):
+def d8k_engine(text, d8k):
+    """The B5TL's sound file with the D8K recordings in place of its own."""
+    level = lambda wav: .6 if 'start' in wav or 'shutdown' in wav else .65 if '_ext' in wav else 1.1 if 'idle' in wav else 1.8
+    new = []
+    for b in blocks(d8k)[1]:
+        lines = b.split('\n')
+        m = re.fullmatch(r'Volvo\\Volvo B8RLE\\(B8RLE_(?:\d+|idle|start|shutdown)(?:_ext)?\.wav)', lines[1].strip())
+        if m:
+            lines[1] = '..\\..\\YC_Veiling\\Sound\\' + lines[1].strip()
+            vol = 5 if lines[0].strip() == '[loopsound]' else 2
+            lines[vol] = f'{float(lines[vol]) * level(m[1]):.3g}'
+            if '_ext' not in m[1]:
+                lines[lines.index('[3d]') + 2] = REAR
+            new.append('\n'.join(lines))
+    head, items = blocks(text)
+    ours = [bool(re.search(r'(?i)\\B5TL_(\d+|idle|start|shutdown)(_ext)?\.wav$', b.split('\n')[1].strip())) for b in items]
+    if len(new) != 42 or sum(ours) < 30:
+        sys.exit(f'D8K sounds not recognised: {len(new)} new, {sum(ours)} old')
+    first = ours.index(True)
+    return head + ''.join(items[:first] + new + [b for b, o in zip(items[first:], ours[first:]) if not o])
+
+
+def make_sound(text, radius, volume, tick, clunks='', front=False):
     head, items = blocks(text)
     out, count = [head], dict(rear=0, front=0, tick=0)
     for b in items:
@@ -348,7 +457,7 @@ def make_sound(text, radius, volume, tick, clunks=''):
             # Front recordings: quieter, duller. The rear set replaces them.
             lines[vol] = '0'
             count['front'] += 1
-        elif inside and re.fullmatch(r'b5(lh|tl)_(\d+|idle|start|start_hyb|shutdown)\.wav', wav):
+        elif inside and re.fullmatch(r'(b5lh|b5tl|b8rle)_(\d+|idle|start|start_hyb|shutdown)\.wav', wav):
             i = lines.index('[3d]')
             if lines[i + 2].strip() != REAR:
                 sys.exit(f'{wav}: unexpected position {lines[i + 2]}')
@@ -359,7 +468,7 @@ def make_sound(text, radius, volume, tick, clunks=''):
             lines = longer_ticking(b, tick).split('\n')
             count['tick'] += 1
         out.append('\n'.join(lines))
-    if count['tick'] != 1 or count['rear'] < 15 or (count['front'] < 15 and not clunks):
+    if count['tick'] != 1 or count['rear'] < 15 or (front and count['front'] < 15):
         sys.exit(f'sound file not recognised: {count}')
     return ''.join(out).rstrip('\n') + '\n\n' + clunks, count
 
@@ -374,21 +483,32 @@ def main(argv=None):
     a = p.parse_args(argv)
     veh = a.omsi / 'Vehicles'
     src, out = veh / SRC, veh / OUT
-    need = [veh / BASE / SCREEN, veh / BASE / 'Script/Volvo/engine_hybrid.osc', veh / BASE / 'Script/Volvo/engine.osc',
+    need = [veh / BASE / SCREEN, veh / BASE / ENGINE, veh / BASE / GEARS, veh / BASE / 'Script/Volvo/engine_hybrid.osc', veh / BASE / 'Script/Volvo/engine.osc',
             veh / BASE / 'Sound/Volvo/Volvo B5LH/B5LH_1200.wav', veh / BASE / 'Sound/Volvo/Volvo B5TL/B5TL_1200.wav']
-    for b in (B5LH, B5TL):
+    for b in (B5LH, B5TL, B8TL):
         need += [src / b['bus'], src / b['model'], src / 'Sound' / b['sound'], veh / BASE / f"Script/Gearbox/{b['gearbox']}.osc"]
     for f in need:
         if not f.is_file() or not any(f.read_bytes()[:4096]):
             sys.exit(f'missing or not finished downloading: {f}')
     screen = read(veh / BASE / SCREEN)
     clunks = gear_clunks(read(src / 'Sound' / B5LH['sound']))
+    d8k = veh / D8K_SOUND
+    d8k = d8k if d8k.is_file() and (d8k.parent / 'Volvo/Volvo B8RLE/B8RLE_1200.wav').is_file() else None
+    print('B8TL engine sound:', 'D8K recordings from YC_Veiling' if d8k else 'YC_Veiling not found, using the B5TL recordings')
     made = {}
+    engine, gears = d8k_constants(read(veh / BASE / ENGINE), read(veh / BASE / GEARS))
+    made['script/patch/engine_d8k_constfile.txt'] = engine
+    made['script/patch/zf_d8k_constfile.txt'] = gears
+    made['script/patch/zf_d8k.osc'] = d8k_gearbox(read(veh / BASE / 'Script/Gearbox/ZF-Eco.osc'))
     for v in VARIANTS.values():
         made[v.get('model', v['base']['model'])] = make_model(read(src / v['base']['model']), 'man_lever' in v['parts'])
     for name, v in VARIANTS.items():
         b = v['base']
-        s, n = make_sound(read(src / 'Sound' / b['sound']), a.radius, a.volume, v['tick'], clunks if b is B5TL else '')
+        s = read(src / 'Sound' / b['sound'])
+        if b is B8TL and d8k:
+            s = d8k_engine(s, read(d8k))
+        manual_diesel = b is not B5LH and 'man_lever' in v['parts']
+        s, n = make_sound(s, a.radius, a.volume, v['tick'], clunks if manual_diesel else '', b is B5LH)
         made[name + '.bus'] = make_bus(read(src / b['bus']), name, v)
         made[f'Sound/sound_{name}.cfg'] = s
         if v['soc']:

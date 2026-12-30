@@ -5,7 +5,7 @@ OMSI 2 / openOMSI 的车辆补丁。这里只放自己写的脚本、参数和�
 
 | 补丁 | 内容 | 需要 |
 |---|---|---|
-| [b5lh-london](b5lh-london/) | 伦敦 Volvo B5LH / B5TL：I-Shift 混动逻辑、后排发动机声、6 速手动版（混动和纯柴油） | OMSI 2 Add-On Masterbus Gen 3 Pack |
+| [b5lh-london](b5lh-london/) | 伦敦 Volvo B5LH / B5TL / B8TL：I-Shift 混动逻辑、后排发动机声、6 速手动版（混动和纯柴油）、350 马力的 B8TL（自动和手动） | OMSI 2 Add-On Masterbus Gen 3 Pack |
 
 ## 经验文档
 

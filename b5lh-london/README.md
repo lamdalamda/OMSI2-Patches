@@ -1,12 +1,14 @@
-# 伦敦 Volvo B5LH / B5TL 补丁
+# 伦敦 Volvo B5LH / B5TL / B8TL 补丁
 
-从本机已安装的 Masterbus Gen 3 Pack（伦敦版 B5LH 和 B5TL）生成三辆独立的新车，原版车辆文件只读、不改：
+从本机已安装的 Masterbus Gen 3 Pack（伦敦版 B5LH 和 B5TL）生成五辆独立的新车，原版车辆文件只读、不改：
 
 - **claude_b5lh_opti**：重写的 I-Shift 混动逻辑
-- **claude_b5lh_MT**：架空的 6 速手动混动，1 挡纯电，2 挡起柴油机介入，没有换挡杆和踏板动画
+- **claude_b5lh_MT**：架空的 6 速手动混动，1 挡纯电，2 挡起柴油机介入
 - **claude_b5tl_MT**：架空的 6 速手动纯柴油，1 挡起就用发动机
+- **claude_b8tl_AT**：Stealth 车身配 B8 的 7.7 升 D8K350 发动机（350 马力、1400 Nm），ZF 6 挡自动
+- **claude_b8tl_MT**：同一辆车，架空的 6 速手动
 
-三辆车都把后排录的发动机声放到驾驶位。换挡的“咔哒”声保持原版的位置和音量，B5TL 原本没有，用的是 B5LH 的。
+五辆车都把后排录的发动机声放到驾驶位。换挡的“咔哒”声保持原版的位置和音量，柴油手动挡原本没有，用的是 B5LH 的。
 
 转速表和时速表之间有一个红色数码管显示当前挡位：1–12 是挡位，`n` 是空挡，`r` 是倒挡。数字的网格和贴图由脚本生成，不是 DLC 的文件。
 
@@ -44,11 +46,11 @@ python b5lh-london/build.py "C:/Program Files (x86)/Steam/steamapps/common/OMSI 
 
 ## 松油门和刹车
 
-三辆车都一样：松开油门只是缓慢掉速，踩刹车时发动机制动才介入，B5LH 的再生制动也只在踩刹车时工作。DLC 的松油门反拖最大约 350 Nm，比 Volvo 标的排气制动（80 kW @ 2800 转，约 273 Nm）还大。这里松油门时只留一成，刹车踩到约三分之一以上时加到七成半。这两个比例是自定的，对应各 `_constfile.txt` 里的 `man_drag_coast` / `man_drag_brake`，自动挡是 `ldn_drag_coast` / `ldn_drag_brake`。
+五辆车都一样：松开油门只是缓慢掉速，踩刹车时发动机制动才介入，B5LH 的再生制动也只在踩刹车时工作。DLC 的松油门反拖最大约 350 Nm，比 Volvo 标的排气制动（80 kW @ 2800 转，约 273 Nm）还大。这里松油门时只留一成，刹车踩到约三分之一以上时加到七成半。这两个比例是自定的，对应各 `_constfile.txt` 里的 `man_drag_coast` / `man_drag_brake`，B5LH 自动挡是 `ldn_drag_coast` / `ldn_drag_brake`。B8TL 自动挡的 ZF 缓速器仍按原版工作，踩刹车时介入。
 
 ## 发动机的“哒哒”声
 
-油门踩过约四成时，发动机有一种轻快的“哒哒”敲击声（DLC 的 `Volvo_ticking.wav`）。原版过了 1400 转就变弱，时速到 30 公里就没了。这里从 1800 转才开始淡出，2200 转消失，不再受时速限制：手动挡在 1–4 挡有，自动挡在 7–10 挡有，更高的挡没有。响度和原版一样。
+油门踩过约四成时，发动机有一种轻快的“哒哒”敲击声（DLC 的 `Volvo_ticking.wav`）。原版过了 1400 转就变弱，时速到 30 公里就没了。这里从 1800 转才开始淡出，2200 转消失，不再受时速限制：手动挡和 B8TL 自动挡在 1–4 挡有，B5LH 自动挡在 7–10 挡有，更高的挡没有。响度和原版一样。
 
 ## claude_b5lh_opti
 
@@ -114,8 +116,28 @@ python b5lh-london/build.py "C:/Program Files (x86)/Steam/steamapps/common/OMSI 
 
 参数在 `script/man6d_constfile.txt`。后桥 6.21 来自 DLC，齿比是自定的：5.30 / 3.09 / 2.08 / 1.44 / 1.00 / 0.76，倒挡 4.86。乘上后桥后和 B5LH 手动版的总速比一样。
 
+## claude_b8tl_AT / claude_b8tl_MT
+
+B8TL 没有现成的 DLC，这两辆是拼出来的：车身、内饰和伦敦设备来自 B5LH Stealth，柴油机脚本和 ZF EcoLife 来自 B5TL，发动机数据换成 D8K350。
+
+- **发动机**：1200–1600 转 1400 Nm，2200 转 258 kW，最高 2650 转，排气制动 137 kW，都来自 Volvo 数据表。扭矩曲线中间的点是估的。
+- **声音**：电脑上装了 Yorkshire Counties（`Vehicles/YC_Veiling`，里面有 B8RLE）时，直接引用它的 D8K 录音，并把车内各转速的音量调到和 B5TL 接近；没装就用 B5TL 的录音。补丁不复制这些录音，所以以后删掉那个 DLC，要再装一次补丁，否则发动机没声音。
+- **车重**：11.4 吨，按 B5TL 加上更重的发动机和波箱估的。
+- **自动挡**：齿比、后桥、换挡点照 DLC 的 ZF 6AP。取消了 60–90 km/h 限速。油门踩过 90 % 约半秒触发 kickdown，原版是关着的。仪表的红色数字显示 1–6 挡。
+- **手动挡**：齿比 4.60 / 2.70 / 1.80 / 1.25 / 0.90 / 0.70，倒挡 4.20，比 B5TL 手动挡长一些；1 挡只用 55 % 的扭矩，2 挡 85 %。操作、熄火和重启与 claude_b5tl_MT 相同。参数在 `script/man6d_d8k_constfile.txt`。
+
+车侧面仍有伦敦混动车的绿叶标志，它画在 B5LH 的整张车身贴图里。
+
+空车、平路、全油门实测（openOMSI，从踩油门算起）：
+
+| | 0–30 km/h | 0–50 km/h |
+|---|---|---|
+| 自动挡 | 5.7 秒 | 10.4 秒 |
+| 手动挡 | 6.4 秒 | 12.0 秒 |
+
 ## 资料来源
 
+- [Volvo D8K350 数据表](https://stpi.it.volvo.com/STPIFiles/Volvo/FactSheet/D8K350_Eng_04_339513722.pdf)
 - [Volvo AT2412F I-Shift 参数表](https://stpi.it.volvo.com/STPIFiles/Volvo/FactSheet/AT2412F_Eng_02_306420332.pdf)
 - [Volvo B5L S-Charge 数据表](https://www.volvobuses.com/content/dam/volvo-buses/markets/australia/brochures/volvo-b5l-s-charge/Data-sheet-Volvo-B5L-S-Charge-Eu6.pdf)
 - [Volvo B5LH I-Shift 新闻稿，2016](https://www.volvobuses.com/gb/news/2016/apr/news-151809.html)

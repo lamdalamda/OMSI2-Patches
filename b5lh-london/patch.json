@@ -1,6 +1,6 @@
 {
-  "name": "伦敦 Volvo B5LH / B5TL（自动挡 + 6 速手动）",
-  "about": "新增 claude_b5lh_opti、claude_b5lh_MT、claude_b5tl_MT 三辆车，原版车不改。约需 3.5 GB 空间。",
+  "name": "伦敦 Volvo B5LH / B5TL / B8TL（自动挡 + 6 速手动）",
+  "about": "新增 claude_b5lh_opti、claude_b5lh_MT、claude_b5tl_MT、claude_b8tl_AT、claude_b8tl_MT 五辆车，原版车不改。约需 3.5 GB 空间。",
   "needs": "OMSI 2 Add-On Masterbus Gen 3 Pack",
   "script": "build.py",
   "output": "claude_b5lh"
