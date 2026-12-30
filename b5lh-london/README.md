@@ -46,6 +46,10 @@ python b5lh-london/build.py "C:/Program Files (x86)/Steam/steamapps/common/OMSI 
 
 三辆车都一样：松开油门只是缓慢掉速，踩刹车时发动机制动才介入，B5LH 的再生制动也只在踩刹车时工作。DLC 的松油门反拖最大约 350 Nm，比 Volvo 标的排气制动（80 kW @ 2800 转，约 273 Nm）还大。这里松油门时只留一成，刹车踩到约三分之一以上时加到七成半。这两个比例是自定的，对应各 `_constfile.txt` 里的 `man_drag_coast` / `man_drag_brake`，自动挡是 `ldn_drag_coast` / `ldn_drag_brake`。
 
+## 发动机的“哒哒”声
+
+油门踩过约四成时，发动机有一种轻快的“哒哒”敲击声（DLC 的 `Volvo_ticking.wav`）。原版过了 1400 转就变弱，时速到 30 公里就没了。这里从 1800 转才开始淡出，2200 转消失，不再受时速限制：手动挡在 1–4 挡有，自动挡在 7–10 挡有，更高的挡没有。响度和原版一样。
+
 ## claude_b5lh_opti
 
 - 平时只用 7–12 挡，7 挡起步。6 挡只在上坡深踩、加速不起来时用，1–5 挡不用。

@@ -15,6 +15,10 @@ MARK = '.omsi2-patches'
 ENC = 'latin-1'          # byte for byte, whatever the add-on's own encoding is
 REAR = '-4.75'           # y position of the add-on's rear engine recordings
 
+# The engine's ticking under load (Volvo_ticking.wav, only above 40 % throttle). The add-on ends it at
+# 1600 rpm and 30 km/h; here it fades from 1800 to 2200 rpm, in the first four gears used.
+TICK_RPM = [(0, 0), (800, .5), (1000, .6), (1800, .6), (2200, 0)]
+
 # The add-on's buses these start from
 B5LH = dict(bus='G3-B5LH_DD.bus', title='Gen 3 Stealth (B5LH)', model='Model/model_LH_G3.cfg',
             sound='sound_D5K_LH.cfg', gearbox='Volvo_iShift_12R')
@@ -23,10 +27,11 @@ B5TL = dict(bus='G2-B5TL_DD.bus', title='Gen 3 (B5TL)', model='Model/model_TL_G2
 
 # parts: names of the .osc / _varlist.txt / _constfile.txt in script/. The first replaces the
 # add-on's gearbox. soc: variable with the battery charge, for the dash screen.
+# tick: the last gear with the engine's ticking.
 VARIANTS = {
-    'claude_b5lh_opti': dict(base=B5LH, parts=['ldn_ishift', 'gear_display', 'kneel'], soc='ldn_soc'),
-    'claude_b5lh_MT': dict(base=B5LH, parts=['man6', 'man_lever', 'gear_display', 'kneel'], soc='man_soc', model='Model/model_LH_G3_MT.cfg'),
-    'claude_b5tl_MT': dict(base=B5TL, parts=['man6d', 'man_lever', 'gear_display', 'kneel'], soc=None, model='Model/model_TL_G2.cfg'),
+    'claude_b5lh_opti': dict(base=B5LH, parts=['ldn_ishift', 'gear_display', 'kneel'], soc='ldn_soc', tick=10),
+    'claude_b5lh_MT': dict(base=B5LH, parts=['man6', 'man_lever', 'gear_display', 'kneel'], soc='man_soc', tick=4, model='Model/model_LH_G3_MT.cfg'),
+    'claude_b5tl_MT': dict(base=B5TL, parts=['man6d', 'man_lever', 'gear_display', 'kneel'], soc=None, tick=4, model='Model/model_TL_G2.cfg'),
 }
 
 
@@ -319,9 +324,18 @@ def gear_clunks(text):
     return '\n\n'.join(found) + '\n'
 
 
-def make_sound(text, radius, volume, clunks=''):
+def longer_ticking(block, gear):
+    curves = block.split('[volcurve]\n')
+    if len(curves) != 3 or not curves[1].startswith('velocity\n') or not curves[2].startswith('v_ticking\n'):
+        sys.exit('Volvo_ticking.wav: entry not recognised')
+    curve = lambda var, pts: f'[volcurve]\n{var}\n\n' + ''.join(f'[pnt]\n{x}\n{y:g}\n\n' for x, y in pts)
+    speed = once(curves[1], '[pnt]\n30\n0\n', '', 'Volvo_ticking.wav')
+    return curves[0] + '[volcurve]\n' + speed.rstrip() + '\n\n' + curve('v_ticking', TICK_RPM) + curve('antrieb_getr_gang', [(gear, 1), (gear + 1, 0)])
+
+
+def make_sound(text, radius, volume, tick, clunks=''):
     head, items = blocks(text)
-    out, count = [head], dict(rear=0, front=0)
+    out, count = [head], dict(rear=0, front=0, tick=0)
     for b in items:
         lines = b.split('\n')
         wav = lines[1].strip().replace('\\', '/').rsplit('/', 1)[-1].lower()
@@ -341,8 +355,11 @@ def make_sound(text, radius, volume, clunks=''):
             lines[i + 4] = f'{radius:g}'
             lines[vol] = f'{float(lines[vol]) * volume:g}'
             count['rear'] += 1
+        elif wav == 'volvo_ticking.wav':
+            lines = longer_ticking(b, tick).split('\n')
+            count['tick'] += 1
         out.append('\n'.join(lines))
-    if count['rear'] < 15 or (count['front'] < 15 and not clunks):
+    if count['tick'] != 1 or count['rear'] < 15 or (count['front'] < 15 and not clunks):
         sys.exit(f'sound file not recognised: {count}')
     return ''.join(out).rstrip('\n') + '\n\n' + clunks, count
 
@@ -371,7 +388,7 @@ def main(argv=None):
         made[v.get('model', v['base']['model'])] = make_model(read(src / v['base']['model']), 'man_lever' in v['parts'])
     for name, v in VARIANTS.items():
         b = v['base']
-        s, n = make_sound(read(src / 'Sound' / b['sound']), a.radius, a.volume, clunks if b is B5TL else '')
+        s, n = make_sound(read(src / 'Sound' / b['sound']), a.radius, a.volume, v['tick'], clunks if b is B5TL else '')
         made[name + '.bus'] = make_bus(read(src / b['bus']), name, v)
         made[f'Sound/sound_{name}.cfg'] = s
         if v['soc']:
