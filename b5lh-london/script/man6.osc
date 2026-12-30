@@ -29,6 +29,7 @@
 	(M.L.man_clutch_model)
 	(M.L.man_motor)
 	(M.L.gear_display)
+	(M.L.man_lever_move)
 {end}
 
 {macro:man_inputs}

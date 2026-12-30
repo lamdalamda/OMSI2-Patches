@@ -102,3 +102,41 @@
 		{endif}
 	{endif}
 {end}
+
+'	----------------------------------------------------------------------
+'	The lever in the cab. lev_x: gate, -1 (1-2), 0 (3-4), 1 (5-6, R).  lev_y: 1 forward,
+'	-1 back.  lev_z: 1 pushed down, for reverse. Across the gates only in the middle.
+'	----------------------------------------------------------------------
+{macro:man_lever_move}
+	(L.L.antrieb_getr_gang) s0
+	(L.S.Timegap) 7 * s5
+	0 s1 0 s2 0 s3
+	l0 0 >
+	{if}
+		l0 1 - 2 / trunc 1 - s1
+		l0 2 % 2 * 1 - s2
+	{endif}
+	l0 0 <
+	{if}
+		1 s1 -1 s2 1 s3
+	{endif}
+'	Not in the right gate yet: to the middle first
+	(L.L.lev_x) l1 - abs 0.02 >
+	{if}
+		0 s2 0 s3
+	{endif}
+'	Down before it goes back into reverse, up again once it is out
+	(L.L.lev_y) abs 0.1 <
+	{if}
+		(L.L.lev_z) l3 (L.L.lev_z) - l5 min l5 /-/ max + (S.L.lev_z)
+	{endif}
+	l3 0.5 > (L.L.lev_z) 0.9 < &&
+	{if}
+		0 s2
+	{endif}
+	(L.L.lev_y) abs 0.1 <
+	{if}
+		(L.L.lev_x) l1 (L.L.lev_x) - l5 min l5 /-/ max + (S.L.lev_x)
+	{endif}
+	(L.L.lev_y) l2 (L.L.lev_y) - l5 min l5 /-/ max + (S.L.lev_y)
+{end}

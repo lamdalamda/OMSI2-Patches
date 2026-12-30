@@ -6,7 +6,7 @@ Creates Vehicles/claude_b5lh with three buses. The add-on's own
 folders are only read. --check verifies the add-on and writes nothing.
 """
 from pathlib import Path
-import argparse, os, re, shutil, struct, sys
+import argparse, math, os, re, shutil, struct, sys
 
 HERE = Path(__file__).resolve().parent
 SRC, BASE, OUT = 'MS_G3Pack_LDN', 'MS_G3Pack', 'claude_b5lh'
@@ -25,8 +25,8 @@ B5TL = dict(bus='G2-B5TL_DD.bus', title='Gen 3 (B5TL)', model='Model/model_TL_G2
 # add-on's gearbox. soc: variable with the battery charge, for the dash screen.
 VARIANTS = {
     'claude_b5lh_opti': dict(base=B5LH, parts=['ldn_ishift', 'gear_display', 'kneel'], soc='ldn_soc'),
-    'claude_b5lh_MT': dict(base=B5LH, parts=['man6', 'man_lever', 'gear_display', 'kneel'], soc='man_soc'),
-    'claude_b5tl_MT': dict(base=B5TL, parts=['man6d', 'man_lever', 'gear_display', 'kneel'], soc=None),
+    'claude_b5lh_MT': dict(base=B5LH, parts=['man6', 'man_lever', 'gear_display', 'kneel'], soc='man_soc', model='Model/model_LH_G3_MT.cfg'),
+    'claude_b5tl_MT': dict(base=B5TL, parts=['man6d', 'man_lever', 'gear_display', 'kneel'], soc=None, model='Model/model_TL_G2.cfg'),
 }
 
 
@@ -61,6 +61,8 @@ def make_bus(text, name, v):
                 f"[friendlyname]\n[MS] Masterbus (London)\n{name}\n", 'friendlyname')
     text = once(text, 'sound\\' + base['sound'], f'sound\\sound_{name}.cfg', 'sound entry')
     text = once(text, f"..\\MS_G3Pack\\script\\Gearbox\\{base['gearbox']}.osc", f"script\\patch\\{v['parts'][0]}.osc", 'gearbox entry')
+    if 'model' in v:
+        text = once(text, 'model\\' + base['model'][6:], 'model\\' + v['model'][6:], 'model entry')
     for part in v['parts']:
         if part != v['parts'][0]:
             text = add_to_list(text, 'script', f'script\\patch\\{part}.osc')
@@ -74,8 +76,8 @@ def make_bus(text, name, v):
     return text
 
 
-def make_model(text):
-    """One-click kneel switches, and the gear figure between the dials."""
+def make_model(text, lever=False):
+    """One-click kneel switches, the gear figure between the dials, the manuals' gear lever."""
     for way in ('down', 'up'):
         text = once(text, f'[mouseevent]\ncp_kneel_{way}\n', f'[mouseevent]\ncp_kneel_{way}_toggle\n', f'kneel {way} switch')
     meshes = '######  Gear figure\n\n'
@@ -85,6 +87,8 @@ def make_model(text):
         if lit:
             meshes += (f'[visible]\n{part}\n1\n\n[matl]\n{GEAR_PARTS[part][0]}\n0\n\n'
                        '[matl_lightmap]\nwhite.png\nelec_busbar_main\n\n')
+    if lever:
+        meshes += lever_meshes(text)
     head = '###################################\n#\n#   DASHBOARD SCREEN\n'
     return once(text, head, meshes + head, 'dashboard screen')
 
@@ -135,6 +139,135 @@ def gear_files():
     for tex, (r, g, b) in GEAR_COLOURS.items():
         files['Texture/' + tex] = struct.pack('<2sIHHIIiiHHIIiiII', b'BM', 54 + 192, 0, 0, 54, 40, 8, 8, 1, 24, 0, 192, 2835, 2835, 0, 0) + bytes((b, g, r)) * 64
     return files
+
+
+# The gear lever: a long cranked rod out of the cab floor, left of the driver, with a ball
+# knob. Metres; x right, y forward, z up. It tilts about LEVER_FOOT.
+LEVER_FOOT = (.355, 4.40, .905)
+LEVER_ROD = [(0, 0, .05), (0, 0, .17), (0, -.015, .26), (0, -.055, .38), (0, -.078, .48), (0, -.082, .57), (0, -.082, .66)]
+KNOB_R = .029
+#            texture              rgb              specular, power
+LEVER_TEX = {'lever_rubber.bmp': ((30, 30, 32), .05, 8), 'lever_steel.bmp': ((150, 152, 156), .8, 40),
+             'lever_plate.bmp': ((62, 64, 68), .3, 20), 'lever_knob.bmp': (None, .5, 60)}
+
+
+def lever_meshes(text):
+    """The entries in the model file. Seen and lit like the add-on's handbrake lever."""
+    m = re.search(r'\\Cab\\Handbrake\.o3d\n\n((?:\[(?:viewpoint|illumination_interior)\]\n(?:-?\d+\n)+\n)+)\[matl\]\n', text)
+    if not m:
+        sys.exit('handbrake lever not found in the model file. The add-on version may differ; nothing changed.')
+    foot = 'origin_trans\n' + ''.join(f'{v:g}\n' for v in LEVER_FOOT)
+    anim = lambda turn, how, var, factor: f'[newanim]\n{foot}{turn}{how}\n{var}\n{factor}\ndelay\n22\n\n'
+    return ('######  Gear lever\n\n[mesh]\npatch\\lever_base.o3d\n\n' + m[1] +
+            '[mesh]\npatch\\lever.o3d\n\n' + m[1] + '[matl]\nlever_steel.bmp\n0\n\n[matl_envmap]\nenvmap2.bmp\n0.9\n\n'
+            + anim('origin_rot_y\n-90\n', 'anim_trans', 'lev_z', .015)
+            + anim('', 'anim_rot', 'lev_y', 6.5) + anim('origin_rot_z\n90\n', 'anim_rot', 'lev_x', 4))
+
+
+def lever_files():
+    """The lever's two meshes and its textures."""
+    def grid(rings, uv=lambda p, n: (.5, .5)):
+        """Closed rings of points -> vertices and faces, normals from the neighbours."""
+        n, vs, fs = len(rings[0]), [], []
+        sub = lambda a, b: [i - j for i, j in zip(a, b)]
+        for i, ring in enumerate(rings):
+            for j, p in enumerate(ring):
+                a = sub(ring[(j + 1) % n], ring[j - 1])
+                b = sub(rings[min(i + 1, len(rings) - 1)][j], rings[max(i - 1, 0)][j])
+                c = (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+                d = math.sqrt(sum(q * q for q in c))
+                c = [q / d for q in c] if d > 1e-12 else (0, 0, 1 if i else -1)
+                vs.append((p, c, uv(p, c)))
+        for i in range(len(rings) - 1):
+            for j in range(n):
+                a, b, c, d = i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j
+                fs += [(a, c, b), (a, d, c)]          # clockwise from outside, as in the add-on
+        return vs, fs
+
+    def turned(profile, n=24, at=(0, 0, 0), start=0, uv=lambda p, c: (.5, .5)):
+        return grid([[(at[0] + r * math.cos(w), at[1] + r * math.sin(w), at[2] + z)
+                      for w in (start + 2 * math.pi * k / n for k in range(n))] for r, z in profile], uv)
+
+    def rod(points, radius, steps=5, n=14):
+        """A round bar along a smooth curve through the points, all in the plane x = 0."""
+        pts = [points[0]] + points + [points[-1]]
+        line = []
+        for a, b, c, d in zip(pts, pts[1:], pts[2:], pts[3:]):
+            for k in range(steps + (c is points[-1])):
+                t = k / steps
+                line.append([.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - s) * t * t + (3 * q - p - 3 * r + s) * t ** 3)
+                             for p, q, r, s in zip(a, b, c, d)])
+        rings = []
+        for i, p in enumerate(line):
+            a, b = line[max(i - 1, 0)], line[min(i + 1, len(line) - 1)]
+            dy, dz = b[1] - a[1], b[2] - a[2]
+            d = math.hypot(dy, dz)
+            rings.append([(p[0] + radius * math.cos(w), p[1] + radius * math.sin(w) * dz / d, p[2] - radius * math.sin(w) * dy / d)
+                          for w in (2 * math.pi * k / n for k in range(n))])
+        return grid(rings)
+
+    def o3d(parts):
+        vs, fs, mats = b'', [], b''
+        used = list(dict.fromkeys(tex for tex, _ in parts))
+        for tex, (v, f) in parts:
+            k, slot = len(vs) // 32, used.index(tex)
+            for p, n, t in v:
+                q = [a + b for a, b in zip(p, LEVER_FOOT)]
+                vs += struct.pack('<8f', q[0], q[2], q[1], n[0], n[2], n[1], *t)
+            fs += [(a + k, b + k, c + k, slot) for a, b, c in f]
+        for tex in used:
+            s, power = LEVER_TEX[tex][1:]
+            mats += struct.pack('<11fB', 1, 1, 1, 1, s, s, s, 0, 0, 0, power, len(tex)) + tex.encode()
+        return (b'\x84\x19\x01' + struct.pack('<BH', 0x17, len(vs) // 32) + vs + struct.pack('<BH', 0x49, len(fs))
+                + b''.join(struct.pack('<4H', *f) for f in fs) + struct.pack('<BH', 0x26, len(used)) + mats
+                + struct.pack('<B16f', 0x79, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1))
+
+    top = LEVER_ROD[-1]
+    folds = [(.071, -.012), (.071, .012), (.055, .024), (.060, .036), (.046, .048), (.050, .060), (.037, .072),
+             (.041, .084), (.028, .096), (.032, .108), (.019, .120), (.021, .132), (.010, .140), (.0085, .141)]
+    ball = [(KNOB_R * math.sin(a), KNOB_R * -math.cos(a)) for a in (math.pi * k / 24 for k in range(25))]
+    middle = (top[0], top[1], top[2] + KNOB_R * .8)
+    # The figures face the driver: laid on from above and behind. None on the far side
+    flat = lambda p, n: ((.5 + n[0] * .56, .5 - (n[1] * .77 + n[2] * .64) * .56) if n[2] * .77 - n[1] * .64 > 0 else (.01, .01))
+    collar = [(.0095, -.02), (.013, -.018), (.013, .004), (.0095, .008)]
+    bolts = [('lever_steel.bmp', turned([(.008, .008), (.008, .016), (.0, .0165)], 6, (.081 * math.cos(w), .081 * math.sin(w), 0)))
+             for w in (math.pi * (.25 + .5 * k) for k in range(4))]
+    files = {'Model/patch/lever.o3d': o3d([('lever_rubber.bmp', turned(folds)), ('lever_steel.bmp', rod(LEVER_ROD, .009)),
+                                           ('lever_steel.bmp', turned(collar, at=top)), ('lever_knob.bmp', turned(ball, 36, middle, uv=flat))]),
+             'Model/patch/lever_base.o3d': o3d([('lever_plate.bmp', turned([(.095, -.004), (.095, .007), (.091, .010), (.076, .010), (.073, .008), (.073, -.004)], 32))] + bolts)}
+    for tex, (rgb, *_) in LEVER_TEX.items():
+        files['Texture/' + tex] = bmp(8, lambda x, y: rgb) if rgb else bmp(128, gate_plan())
+    return files
+
+
+def bmp(size, colour):
+    """A square 24-bit bitmap; colour(x, y) with y down from the top."""
+    rows = b''.join(bytes(v for x in range(size) for v in colour(x, y)[::-1]) for y in reversed(range(size)))
+    return struct.pack('<2sIHHIIiiHHIIiiII', b'BM', 54 + len(rows), 0, 0, 54, 40, size, size, 1, 24, 0, len(rows), 2835, 2835, 0, 0) + rows
+
+
+def gate_plan():
+    """The gates and their figures in white on the black knob, seen from above."""
+    figures = {'1': [(.25, .8), (.55, 1), (.55, 0)], '2': [(0, .8), (.2, 1), (.8, 1), (1, .8), (1, .6), (0, 0), (1, 0)],
+               '3': [(0, 1), (1, 1), (.45, .6), (.8, .55), (1, .3), (.8, 0), (.2, 0), (0, .2)], '4': [(.75, 0), (.75, 1), (0, .3), (1, .3)],
+               '5': [(1, 1), (.1, 1), (0, .55), (.7, .6), (1, .35), (.8, 0), (0, .05)],
+               '6': [(.9, 1), (.3, .8), (0, .3), (.2, 0), (.8, 0), (1, .3), (.8, .55), (.1, .45)],
+               'R': [(0, 0), (0, 1), (.8, 1), (1, .75), (.8, .5), (0, .5), (1, 0)]}
+    lines = [((-.27, 0), (.27, 0))] + [((x, -.24), (x, .24)) for x in (-.27, 0, .27)]
+    for f, x, y in (('1', -.27, .4), ('2', -.27, -.4), ('3', 0, .4), ('4', 0, -.4), ('5', .27, .4), ('6', .27, -.4), ('R', .5, -.4)):
+        p = [(x + (a - .5) * .15, y + (b - .5) * .2) for a, b in figures[f]]
+        lines += list(zip(p, p[1:]))
+
+    def colour(px, py):
+        x, y = (px - 63.5) / 64, (63.5 - py) / 64
+        near = 9
+        for (ax, ay), (bx, by) in lines:
+            dx, dy = bx - ax, by - ay
+            t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+            near = min(near, math.hypot(x - ax - t * dx, y - ay - t * dy))
+        w = max(0, min(1, (.03 - near) * 64 + .5))
+        return tuple(round(12 + w * 215) for _ in range(3))
+    return colour
 
 
 def make_screen(text, soc):
@@ -233,7 +366,9 @@ def main(argv=None):
             sys.exit(f'missing or not finished downloading: {f}')
     screen = read(veh / BASE / SCREEN)
     clunks = gear_clunks(read(src / 'Sound' / B5LH['sound']))
-    made = {b['model']: make_model(read(src / b['model'])) for b in (B5LH, B5TL)}
+    made = {}
+    for v in VARIANTS.values():
+        made[v.get('model', v['base']['model'])] = make_model(read(src / v['base']['model']), 'man_lever' in v['parts'])
     for name, v in VARIANTS.items():
         b = v['base']
         s, n = make_sound(read(src / 'Sound' / b['sound']), a.radius, a.volume, clunks if b is B5TL else '')
@@ -268,7 +403,7 @@ def main(argv=None):
         (out / 'script/patch' / old).unlink(missing_ok=True)
     for rel, text in made.items():
         write(out / rel, text)
-    for rel, data in gear_files().items():
+    for rel, data in {**gear_files(), **lever_files()}.items():
         (out / rel).parent.mkdir(parents=True, exist_ok=True)
         (out / rel).write_bytes(data)
     for f in (HERE / 'script').iterdir():
