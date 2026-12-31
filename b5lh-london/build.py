@@ -11,6 +11,7 @@ import argparse, math, os, re, shutil, struct, sys
 HERE = Path(__file__).resolve().parent
 SRC, BASE, OUT = 'MS_G3Pack_LDN', 'MS_G3Pack', 'claude_b5lh'
 SCREEN = 'Script/Volvo/DashScreen/screen_e6.osc'
+DOORS = 'Script/door.osc'
 MARK = '.omsi2-patches'
 ENC = 'latin-1'          # byte for byte, whatever the add-on's own encoding is
 REAR = '-4.75'           # y position of the add-on's rear engine recordings
@@ -85,11 +86,25 @@ def make_bus(text, name, v):
             file = v.get('const', {}).get(part, part) if kind == 'constfile' else part
             if (HERE / f'script/{file}_{kind}.txt').is_file():
                 text = add_to_list(text, section, f'script\\patch\\{file}_{kind}.txt')
+    if 'man_lever' in v['parts']:
+        text = once(text, '..\\MS_G3Pack\\script\\door.osc', 'script\\patch\\door_free.osc', 'door entry')
     if v['soc']:
         text = once(text, '..\\MS_G3Pack\\script\\Volvo\\DashScreen\\screen_e6.osc', f'script\\patch\\screen_{name}.osc', 'screen entry')
         text = add_to_list(text, 'varnamelist', 'script\\patch\\battery_varlist.txt')
         text = add_to_list(text, 'stringvarnamelist', 'script\\patch\\battery_stringvarlist.txt')
     return text
+
+
+def free_doors(text):
+    """Open doors no longer put the stop brake on in the manuals. Kneeling, the ramp and computer driven buses still do."""
+    what = 'door script'
+    text = once(text, '\t(L.L.door_4) 0.1 > (L.L.door_5) 0.1 > || ||\n\t(L.L.bremse_halte_ancillary_1) ||\n',
+                "\t(L.L.door_4) 0.1 > (L.L.door_5) 0.1 > || ||\n'\tOpen doors alone do not count (OMSI2-Patches)\n\t0 &&\n\t(L.L.bremse_halte_ancillary_1) ||\n", what)
+    text = once(text, '\t(L.L.door_4) ! (L.L.door_5) ! && &&\n\t(L.L.bremse_halte_ancillary_1) ! &&\n',
+                '\t(L.L.door_4) ! (L.L.door_5) ! && &&\n\t(L.L.AI) ! ||\n\t(L.L.bremse_halte_ancillary_1) ! &&\n', what)
+    return once(text, '\t(L.L.door_4) 0 = (L.L.door_5) 0 = && &&\n\t(L.L.elec_busbar_main) (C.L.elec_busbar_minV) <= ||\n',
+                '\t(L.L.door_4) 0 = (L.L.door_5) 0 = && &&\n\t(L.L.AI) ! (L.L.bremse_halte_sw) ! && (L.L.door_hstbremse_knickschutz) ! && ||\n'
+                '\t(L.L.elec_busbar_main) (C.L.elec_busbar_minV) <= ||\n', what)
 
 
 def diesel_bus(text):
@@ -483,7 +498,7 @@ def main(argv=None):
     a = p.parse_args(argv)
     veh = a.omsi / 'Vehicles'
     src, out = veh / SRC, veh / OUT
-    need = [veh / BASE / SCREEN, veh / BASE / ENGINE, veh / BASE / GEARS, veh / BASE / 'Script/Volvo/engine_hybrid.osc', veh / BASE / 'Script/Volvo/engine.osc',
+    need = [veh / BASE / SCREEN, veh / BASE / DOORS, veh / BASE / ENGINE, veh / BASE / GEARS, veh / BASE / 'Script/Volvo/engine_hybrid.osc', veh / BASE / 'Script/Volvo/engine.osc',
             veh / BASE / 'Sound/Volvo/Volvo B5LH/B5LH_1200.wav', veh / BASE / 'Sound/Volvo/Volvo B5TL/B5TL_1200.wav']
     for b in (B5LH, B5TL, B8TL):
         need += [src / b['bus'], src / b['model'], src / 'Sound' / b['sound'], veh / BASE / f"Script/Gearbox/{b['gearbox']}.osc"]
@@ -500,6 +515,7 @@ def main(argv=None):
     made['script/patch/engine_d8k_constfile.txt'] = engine
     made['script/patch/zf_d8k_constfile.txt'] = gears
     made['script/patch/zf_d8k.osc'] = d8k_gearbox(read(veh / BASE / 'Script/Gearbox/ZF-Eco.osc'))
+    made['script/patch/door_free.osc'] = free_doors(read(veh / BASE / DOORS))
     for v in VARIANTS.values():
         made[v.get('model', v['base']['model'])] = make_model(read(src / v['base']['model']), 'man_lever' in v['parts'])
     for name, v in VARIANTS.items():
